@@ -1,5 +1,5 @@
 import { readResponseJson } from "./http-json";
-import type { PublicWorkJob, WorkJobType, WorkProgress } from "./work-types";
+import type { PublicWorkJob, WorkInput, WorkProgress } from "./work-types";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,9 +46,7 @@ export async function waitForWorkJob<T>(
   }
 }
 
-export async function enqueueWork<T>(input: {
-  type: WorkJobType;
-  payload: unknown;
+export async function enqueueWork<T>(input: WorkInput & {
   onProgress?: (progress?: WorkProgress, status?: string) => void;
 }): Promise<T> {
   const response = await fetch("/api/work", {
