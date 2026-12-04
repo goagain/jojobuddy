@@ -13,6 +13,12 @@ export const MIN_RENDERED_JOB_TEXT = 200;
 const JOB_TEXT_HINTS =
   /qualification|responsibilit|requirement|what you(?:'|’)?ll do|about (the |this )?role|job description/i;
 
+/** Short text about cookies or privacy with nothing that reads like a job posting. */
+export function isConsentBoilerplate(text: string): boolean {
+  if (text.length > 4000 || JOB_TEXT_HINTS.test(text)) return false;
+  return (text.match(/cookies?\b|privacy (?:policy|notice|statement)|consent/gi) ?? []).length >= 3;
+}
+
 export function scoreJobSnapshot(snapshot: PlaywrightPageSnapshot): number {
   const text = snapshot.text;
   let score = text.length;
