@@ -476,7 +476,7 @@ function WorkbenchPage() {
           jobId,
           generatorModelId,
           judgeModelId,
-          options: { autoRefine, threshold, maxRounds: 3 },
+          options: { autoRefine, threshold },
         }),
       });
       const payload = await readResponseJson<{ error?: string; jobId?: string }>(response, "Craft API");

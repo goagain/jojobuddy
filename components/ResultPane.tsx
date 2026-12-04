@@ -71,8 +71,10 @@ export function ResultPane({
 
   const rounds = result?.rounds ?? [];
   const hasMultipleRounds = rounds.length > 1;
+  const foundFinal = rounds.findIndex((round) => round.round === result?.finalRound);
+  const finalRoundIndex = foundFinal >= 0 ? foundFinal : Math.max(0, rounds.length - 1);
   const safeRoundIndex = hasMultipleRounds ? Math.min(roundIndex, rounds.length - 1) : 0;
-  const isFinalRound = !hasMultipleRounds || safeRoundIndex === rounds.length - 1;
+  const isFinalRound = !hasMultipleRounds || safeRoundIndex === finalRoundIndex;
   const activeRound = rounds[safeRoundIndex];
   const generatedMarkdown = activeRound?.resumeMarkdown ?? result?.resumeMarkdown ?? "";
   const editedMarkdown = isFinalRound ? result?.editedMarkdown : undefined;
@@ -133,12 +135,8 @@ export function ResultPane({
   }
 
   useEffect(() => {
-    if (!result) {
-      setRoundIndex(0);
-      return;
-    }
-    setRoundIndex(Math.max(0, result.rounds.length - 1));
-  }, [result?.resumeMarkdown, result?.rounds.length]);
+    setRoundIndex(finalRoundIndex);
+  }, [result?.resumeMarkdown, result?.rounds.length, finalRoundIndex]);
 
   const dimensions = [
     ["keywordHit", t("dimKeyword"), "30%"],
@@ -191,6 +189,8 @@ export function ResultPane({
       ? t("reasonS")
       : result?.stoppedReason === "threshold"
         ? t("reasonThreshold")
+        : result?.stoppedReason === "no_gain"
+          ? t("reasonNoGain")
         : t("reasonMax");
 
   return (
@@ -314,7 +314,7 @@ export function ResultPane({
             </span>
             {rounds.map((round, index) => {
               const isActive = index === safeRoundIndex;
-              const isFinal = index === rounds.length - 1;
+              const isFinal = index === finalRoundIndex;
               const label = isFinal
                 ? t("roundTabFinal", { n: round.round })
                 : t("roundTab", { n: round.round });

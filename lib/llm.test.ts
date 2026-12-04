@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chat, extractJsonObject, normalizeOpenAiBase, usesMaxCompletionTokens } from "@/lib/llm";
+import { chat, extractJsonObject, normalizeOpenAiBase, supportsReasoningEffort, usesMaxCompletionTokens } from "@/lib/llm";
 import type { LlmRuntime } from "@/lib/llm-types";
 
 function runtime(partial: Partial<LlmRuntime> & Pick<LlmRuntime, "kind" | "modelId">): LlmRuntime {
@@ -32,6 +32,17 @@ describe("usesMaxCompletionTokens", () => {
     expect(usesMaxCompletionTokens("openai_compatible", "gpt-4o")).toBe(false);
     expect(usesMaxCompletionTokens("openai_compatible", "deepseek-chat")).toBe(false);
     expect(usesMaxCompletionTokens("openai_compatible", "qwen2.5")).toBe(false);
+  });
+});
+
+describe("supportsReasoningEffort", () => {
+  it("accepts adjustable reasoning models only", () => {
+    for (const id of ["gpt-5-mini", "gpt-5-nano", "openai/gpt-5", "o3-mini"]) {
+      expect(supportsReasoningEffort(id), id).toBe(true);
+    }
+    for (const id of ["gpt-4o", "gpt-4.1", "deepseek-chat", "gpt-5-chat-latest", "gpt-5-pro", "o1-mini"]) {
+      expect(supportsReasoningEffort(id), id).toBe(false);
+    }
   });
 });
 
@@ -109,6 +120,17 @@ describe("chat OpenAI body", () => {
     expect(body.max_completion_tokens).toBe(10000);
     expect(body.max_tokens).toBeUndefined();
     expect(body.temperature).toBeUndefined();
+  });
+
+  it("sends reasoning_effort only when asked and supported", async () => {
+    const effortFor = async (modelId: string, reasoningEffort?: "low") => {
+      const fetchMock = stubOk();
+      await chat({ runtime: runtime({ kind: "openai", modelId }), reasoningEffort, messages: [] });
+      return requestBody(fetchMock).reasoning_effort;
+    };
+    expect(await effortFor("gpt-5-mini", "low")).toBe("low");
+    expect(await effortFor("gpt-5-mini")).toBeUndefined();
+    expect(await effortFor("gpt-4o", "low")).toBeUndefined();
   });
 
   it("surfaces provider errors with truncated detail", async () => {
