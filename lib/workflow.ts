@@ -15,7 +15,7 @@ import {
 import type { CraftedResumeDoc } from "./crafted-schema";
 import { parseAndNormalizeCrafted, renderCraftedResumeMarkdown } from "./render-crafted-resume";
 import { sortResumeByTime } from "./resume-factory";
-import type { CraftOptions, CraftResult, CraftRound } from "./types";
+import type { CraftOptions, CraftPartial, CraftResult, CraftRound } from "./types";
 
 export type { CraftOptions, CraftResult, CraftRound };
 
@@ -116,6 +116,8 @@ export async function craftResume(input: {
   judge: LlmRuntime;
   options?: CraftOptions;
   onProgress?: (progress: { step: string; percent?: number }) => Promise<void> | void;
+  /** Called when a draft is written, and again once it is scored if another round follows. */
+  onPartial?: (partial: CraftPartial) => Promise<void> | void;
 }): Promise<CraftResult> {
   const autoRefine = input.options?.autoRefine ?? true;
   const threshold = input.options?.threshold ?? 85;
@@ -160,6 +162,7 @@ export async function craftResume(input: {
       previousCrafted,
       rewriteInstructions,
     });
+    await input.onPartial?.({ rounds: [...rounds, { round, resumeMarkdown, crafted }], usedModels });
     await input.onProgress?.({
       step: `Heaven's Door · round ${round}/${maxRounds}`,
       percent: Math.min(95, base + 25),
@@ -181,6 +184,7 @@ export async function craftResume(input: {
     if (round < maxRounds && previousOverall !== undefined && judgment.overall <= previousOverall) {
       return finish("no_gain");
     }
+    if (round < maxRounds) await input.onPartial?.({ rounds: [...rounds], usedModels });
 
     previousCrafted = crafted;
     rewriteInstructions = keywordMatch?.missed.length

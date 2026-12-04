@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { ObjectId, type Collection } from "mongodb";
 import { getDb } from "./db";
 import { runOnce } from "./run-once";
+import type { CraftPartial } from "./types";
 import {
   workPriority,
   type PublicWorkJob,
@@ -18,6 +19,7 @@ export type WorkJobDoc = WorkInput & {
   result?: unknown;
   error?: string;
   progress?: WorkProgress;
+  partial?: CraftPartial;
   priority: number;
   attempts: number;
   maxAttempts: number;
@@ -90,7 +92,7 @@ export async function enqueueWork(input: WorkInput & { userId: string }): Promis
 
 export async function getWork(id: string, userId: string): Promise<PublicWorkJob | null> {
   const doc = await (await jobs()).findOne({ _id: new ObjectId(id), userId });
-  return doc ? toPublic(doc) : null;
+  return doc ? { ...toPublic(doc), partial: doc.partial } : null;
 }
 
 export async function listActiveCraftJobs(userId: string) {
@@ -247,6 +249,14 @@ export async function updateWorkProgress(id: string, progress: WorkProgress) {
   );
 }
 
+/** Show finished craft rounds before the whole job is done. A retry keeps them until its own first draft. */
+export async function saveCraftPartial(id: string, partial: CraftPartial) {
+  await (await jobs()).updateOne(
+    { _id: new ObjectId(id), status: "running", lockedBy: workerId() },
+    { $set: { partial, updatedAt: new Date(), lockedAt: new Date() } },
+  );
+}
+
 export async function finishWork(id: string, result: unknown) {
   await (await jobs()).updateOne(
     { _id: new ObjectId(id) },
@@ -258,7 +268,7 @@ export async function finishWork(id: string, result: unknown) {
         updatedAt: new Date(),
         finishedAt: new Date(),
       },
-      $unset: { error: "", lockedAt: "", lockedBy: "" },
+      $unset: { error: "", partial: "", lockedAt: "", lockedBy: "" },
     },
   );
 }
@@ -286,7 +296,7 @@ export async function failWork(id: string, error: string) {
             finishedAt: new Date(),
             progress: { step: "Failed", percent: 100 },
           },
-          $unset: { lockedAt: "", lockedBy: "" },
+          $unset: { partial: "", lockedAt: "", lockedBy: "" },
         },
   );
 }

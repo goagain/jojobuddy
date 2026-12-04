@@ -1,4 +1,5 @@
 import { readResponseJson } from "./http-json";
+import type { CraftPartial } from "./types";
 import type { PublicWorkJob, WorkInput, WorkProgress } from "./work-types";
 
 function sleep(ms: number) {
@@ -31,12 +32,12 @@ async function fetchWorkPayload(jobId: string, retries = 4): Promise<Record<stri
 
 export async function waitForWorkJob<T>(
   jobId: string,
-  onProgress?: (progress?: WorkProgress, status?: string) => void,
+  onProgress?: (progress?: WorkProgress, status?: string, partial?: CraftPartial) => void,
 ): Promise<T> {
   for (;;) {
     const payload = await fetchWorkPayload(jobId);
     const job = payload.job as PublicWorkJob;
-    onProgress?.(job.progress, job.status);
+    onProgress?.(job.progress, job.status, job.partial);
     if (job.status === "succeeded") return job.result as T;
     if (job.status === "failed") throw new Error(job.error ?? "Work job failed");
     if (!payload.workerOnline && job.status === "queued") {

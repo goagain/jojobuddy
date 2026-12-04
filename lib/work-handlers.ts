@@ -13,7 +13,7 @@ import { crawlSavedInterview } from "./interview/run";
 import { crawlSavedBoard, discoverSavedBoard, scoreSavedBoard } from "./job-boards/run";
 import { workPriority } from "./work-types";
 import type { WorkJobDoc } from "./work-store";
-import { hasHigherPriorityQueued, releaseForHigherPriority, updateWorkProgress } from "./work-store";
+import { hasHigherPriorityQueued, releaseForHigherPriority, saveCraftPartial, updateWorkProgress } from "./work-store";
 import { craftResume } from "./workflow";
 import { refreshUserJobs } from "./refresh-jobs";
 
@@ -151,6 +151,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
       judge,
       options: payload.options,
       onProgress: (progress) => updateWorkProgress(id, progress),
+      onPartial: (partial) => saveCraftPartial(id, partial),
     });
     await saveCraftedResume({
       userId: job.userId,

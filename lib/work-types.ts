@@ -1,4 +1,5 @@
 import type { BoardQuery } from "./job-boards/types";
+import type { CraftPartial } from "./types";
 
 export const WORK_JOB_TYPES = [
   "parse_url",
@@ -114,6 +115,8 @@ export type PublicWorkJob = {
   type: WorkJobType;
   status: WorkJobStatus;
   progress?: WorkProgress;
+  /** Craft jobs only: the rounds finished so far, while the job runs. */
+  partial?: CraftPartial;
   result?: unknown;
   error?: string;
   workerOnlineHint?: string;

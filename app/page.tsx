@@ -10,7 +10,7 @@ import { useI18n } from "@/components/LocaleProvider";
 import type { JobSummary, ProfileSummary } from "@/lib/entities";
 import { formatHealthHint } from "@/lib/i18n";
 import type { PublicModel } from "@/lib/llm-types";
-import type { CraftResult } from "@/lib/types";
+import type { CraftPartial, CraftResult } from "@/lib/types";
 import { readResponseJson } from "@/lib/http-json";
 import { type CraftScore } from "@/lib/craft-score";
 import { waitForWorkJob } from "@/lib/wait-work";
@@ -30,6 +30,8 @@ const JUDGE_KEY = "jojobuddy.judge-model";
 type CraftSession = {
   workJobId: string;
   progress: string;
+  /** Rounds finished so far, shown while the craft runs. */
+  partial?: CraftPartial;
 };
 
 function craftPairKey(profileId: string, jobId: string) {
@@ -211,11 +213,11 @@ function WorkbenchPage() {
     setCraftScoresByJobId(next);
   }, []);
 
-  const updateCraftProgress = useCallback((key: string, nextProgress: string) => {
+  const updateCraftProgress = useCallback((key: string, nextProgress: string, partial?: CraftPartial) => {
     setCraftSessions((prev) => {
       const current = prev[key];
       if (!current) return prev;
-      return { ...prev, [key]: { ...current, progress: nextProgress } };
+      return { ...prev, [key]: { ...current, progress: nextProgress, partial: partial ?? current.partial } };
     });
   }, []);
 
@@ -236,12 +238,12 @@ function WorkbenchPage() {
       const key = craftPairKey(forProfile, forJob);
       setCraftSessions((prev) => ({
         ...prev,
-        [key]: { workJobId, progress: prev[key]?.progress ?? t("queueing") },
+        [key]: { ...prev[key], workJobId, progress: prev[key]?.progress ?? t("queueing") },
       }));
 
       try {
-        const crafted = await waitForWorkJob<CraftResult>(workJobId, (step, status) => {
-          updateCraftProgress(key, step?.step ?? status ?? t("queueing"));
+        const crafted = await waitForWorkJob<CraftResult>(workJobId, (step, status, partial) => {
+          updateCraftProgress(key, step?.step ?? status ?? t("queueing"), partial);
         });
         if (pairRef.current.profileId === forProfile && pairRef.current.jobId === forJob) {
           setResult(crafted);
@@ -698,6 +700,7 @@ function WorkbenchPage() {
         <div className="workbench-result">
           <ResultPane
             result={result}
+            live={currentSession?.partial}
             busy={busy}
             progress={progress}
             onSaveEdit={profileId && jobId ? saveCraftEdit : undefined}
