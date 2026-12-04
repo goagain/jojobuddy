@@ -6,6 +6,7 @@ const full: { [T in keyof WorkPayloads]: Required<WorkPayloads[T]> } = {
   parse_url: { url: "https://example.com/job" },
   parse_resume: { text: "resume", modelId: "m", kind: "upload", filename: "cv.pdf", mimeType: "application/pdf" },
   analyze_job: { text: "job", modelId: "m", sourceUrl: "https://example.com/job" },
+  import_job: { url: "https://example.com/job" },
   craft: {
     profileId: "p",
     jobId: "j",
@@ -29,6 +30,12 @@ describe("workInputSchema", () => {
   it.each(WORK_JOB_TYPES)("keeps every field of a %s payload", (type) => {
     const input = { type, payload: full[type] };
     expect(workInputSchema.parse(input)).toEqual(input);
+  });
+
+  it("accepts pasted text for an import, but not text and a URL together", () => {
+    const parse = (payload: unknown) => workInputSchema.safeParse({ type: "import_job", payload }).success;
+    expect(parse({ text: "job" })).toBe(true);
+    expect(parse({ text: "job", url: "https://example.com/job" })).toBe(false);
   });
 
   it("accepts the empty refresh request the jobs page sends", () => {

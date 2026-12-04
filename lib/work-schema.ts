@@ -34,6 +34,13 @@ export const workInputSchema = z.discriminatedUnion("type", [
     }),
   }),
   z.object({
+    type: z.literal("import_job"),
+    payload: z.union([
+      z.strictObject({ url: z.string().min(1) }),
+      z.strictObject({ text: z.string().min(1) }),
+    ]),
+  }),
+  z.object({
     type: z.literal("craft"),
     payload: z.object({
       profileId: id,

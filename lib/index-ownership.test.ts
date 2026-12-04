@@ -7,6 +7,7 @@ const runtimeFiles = [
   "lib/work-store.ts",
   "lib/craft-store.ts",
   "lib/llm-store.ts",
+  "lib/token-store.ts",
   "worker/index.ts",
 ];
 
@@ -16,6 +17,7 @@ const calls = [
   "await ensureEntityIndexes()",
   "await ensureCraftIndexes()",
   "await ensureIndexes()",
+  "await ensureTokenIndexes()",
 ];
 
 describe("index creation ownership", () => {
@@ -35,5 +37,6 @@ describe("index creation ownership", () => {
     expect(source).toContain("ensureEntityIndexes()");
     expect(source).toContain("ensureCraftIndexes()");
     expect(source).toContain("ensureLlmIndexes()");
+    expect(source).toContain("ensureTokenIndexes()");
   });
 });

@@ -4,6 +4,7 @@ export const WORK_JOB_TYPES = [
   "parse_url",
   "parse_resume",
   "analyze_job",
+  "import_job",
   "craft",
   "refresh_jobs",
   "discover_board",
@@ -20,6 +21,7 @@ export function workPriority(type: WorkJobType): number {
     case "parse_url":
     case "parse_resume":
     case "analyze_job":
+    case "import_job":
     case "craft":
       return 100;
     default:
@@ -49,6 +51,9 @@ export type AnalyzeJobPayload = {
   modelId?: string;
   sourceUrl?: string;
 };
+
+/** Parse a posting and save it as a job. Used by MCP, which has no editor to review the fields in. */
+export type ImportJobPayload = { url: string } | { text: string };
 
 export type RefreshJobsPayload = {
   jobIds?: string[];
@@ -90,6 +95,7 @@ export type WorkPayloads = {
   parse_url: ParseUrlPayload;
   parse_resume: ParseResumePayload;
   analyze_job: AnalyzeJobPayload;
+  import_job: ImportJobPayload;
   craft: CraftPayload;
   refresh_jobs: RefreshJobsPayload;
   discover_board: DiscoverBoardPayload;

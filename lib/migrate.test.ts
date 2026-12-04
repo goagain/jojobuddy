@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   ensureCraftIndexes: vi.fn(),
   ensureLlmIndexes: vi.fn(),
   ensureNotificationIndexes: vi.fn(),
+  ensureTokenIndexes: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
@@ -46,6 +47,10 @@ vi.mock("./craft-store", () => ({
 
 vi.mock("./notifications", () => ({
   ensureNotificationIndexes: mocks.ensureNotificationIndexes,
+}));
+
+vi.mock("./token-store", () => ({
+  ensureTokenIndexes: mocks.ensureTokenIndexes,
 }));
 
 vi.mock("./llm-store", () => ({
@@ -126,6 +131,7 @@ describe("runMigrations", () => {
 
     expect(order.slice(0, 3)).toEqual(["ping", "auth", "root"]);
     expect(order).toEqual(expect.arrayContaining(["entity", "board", "interview", "work", "craft", "llm", "notifications"]));
+    expect(mocks.ensureTokenIndexes).toHaveBeenCalledOnce();
     expect(mocks.closeMongo).not.toHaveBeenCalled();
   });
 

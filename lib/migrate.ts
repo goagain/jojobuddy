@@ -6,6 +6,7 @@ import { closeMongo, pingMongo } from "./db";
 import { ensureEntityIndexes } from "./entity-store";
 import { ensureIndexes as ensureLlmIndexes } from "./llm-store";
 import { ensureNotificationIndexes } from "./notifications";
+import { ensureTokenIndexes } from "./token-store";
 import { ensureWorkIndexes } from "./work-store";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -42,5 +43,6 @@ export async function runMigrations() {
     ensureCraftIndexes(),
     ensureLlmIndexes(),
     ensureNotificationIndexes(),
+    ensureTokenIndexes(),
   ]);
 }

@@ -11,6 +11,7 @@
 - **职位库** — 粘贴 JD 或解析招聘链接；支持标题、公司、地点、时间筛选；可清理 30 天前的职位。
 - **链接解析** — Apple、LinkedIn、TikTok 等站点适配器；复杂页面用 Playwright（Chromium）兜底。
 - **LLM 设置** — 生成器与评判器可分别配置模型；管理员可设**全局**模型（已有全局模型时不会自动添加个人 Mock）。
+- **MCP 服务** — 让 Claude Code 等 AI 客户端导入职位、生成简历（[配置方法](#mcp-服务)）。
 - **界面语言** — 英文 / 简体中文。
 
 ## 技术栈
@@ -41,6 +42,28 @@ npm run dev                  # 先 migrate，再启动 web + worker — http://l
 ```bash
 npm test
 ```
+
+## MCP 服务
+
+JoJobuddy 在 `{AUTH_URL}/api/mcp` 提供 [MCP](https://modelcontextprotocol.io) 服务（Streamable HTTP）。
+
+1. 打开 **设置 → 连接 AI 客户端**，创建访问令牌。令牌只显示一次，一年后到期，可随时撤销。
+2. 把服务添加到客户端。以 Claude Code 为例：
+
+```bash
+claude mcp add --transport http jojobuddy http://localhost:3000/api/mcp --header "Authorization: Bearer <token>"
+```
+
+| 工具 | 作用 |
+|------|------|
+| `list_profiles` | 列出母简历档案 |
+| `list_jobs` / `get_job` | 查找、读取已保存的职位 |
+| `get_crafted_resume` | 读取定制简历、分数和关键词命中情况 |
+| `import_job` | 用链接或粘贴的文本保存职位（后台任务） |
+| `craft_resume` | 按职位生成定制简历（后台任务，消耗模型额度） |
+| `get_task_status` | 查询后台任务 |
+
+令牌只能访问其所有者的数据；没有删除类工具，也不会暴露模型 API Key。除 localhost 外请使用 HTTPS。只支持 OAuth 登录的客户端暂时无法连接。
 
 ## Docker 部署
 

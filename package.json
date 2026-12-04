@@ -20,6 +20,7 @@
     "playwright:install": "playwright install chromium"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
     "cheerio": "^1.2.0",
     "mammoth": "^1.12.1",
     "mongodb": "^7.5.0",
@@ -34,6 +35,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^24.13.3",
     "@types/react": "^19",
