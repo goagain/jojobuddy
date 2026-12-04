@@ -2,6 +2,7 @@ import {
   buildHeavensDoorMessages,
   buildStarPlatinumMessages,
 } from "./prompts";
+import { type KeywordMatch, matchKeywords, missedKeywordInstruction, verbatimJobKeywords } from "./ats-keywords";
 import { chat, extractJsonObject } from "./llm";
 import type { LlmRuntime, UsedModel } from "./llm-types";
 import {
@@ -49,6 +50,7 @@ export async function generateResume(input: {
   masterResume: MasterResume;
   jobDescription: string;
   jobLocation?: string;
+  jobKeywords?: string[];
   runtime: LlmRuntime;
   rewriteInstructions?: string[];
   previousCrafted?: CraftedResumeDoc;
@@ -59,6 +61,7 @@ export async function generateResume(input: {
     messages: buildStarPlatinumMessages({
       masterResumeJson: JSON.stringify(sortResumeByTime(input.masterResume), null, 2),
       jobDescription: input.jobDescription,
+      jobKeywords: input.jobKeywords,
       rewriteInstructions: input.rewriteInstructions,
       previousCraftedJson: input.previousCrafted
         ? JSON.stringify(input.previousCrafted, null, 2)
@@ -80,6 +83,7 @@ export async function generateResume(input: {
 export async function judgeResume(input: {
   jobDescription: string;
   resumeMarkdown: string;
+  keywordMatch?: KeywordMatch;
   runtime: LlmRuntime;
 }): Promise<Judgment> {
   const content = await chat({
@@ -88,13 +92,15 @@ export async function judgeResume(input: {
     messages: buildHeavensDoorMessages(input),
   });
 
-  return normalizeJudgment(extractJsonObject(content));
+  const judgment = normalizeJudgment(extractJsonObject(content));
+  return input.keywordMatch ? { ...judgment, atsKeywords: input.keywordMatch } : judgment;
 }
 
 export async function craftResume(input: {
   masterResume: MasterResume;
   jobDescription: string;
   jobLocation?: string;
+  jobKeywords?: string[];
   generator: LlmRuntime;
   judge: LlmRuntime;
   options?: CraftOptions;
@@ -108,6 +114,7 @@ export async function craftResume(input: {
     judge: toUsed(input.judge),
   };
 
+  const jobKeywords = verbatimJobKeywords(input.jobKeywords ?? [], input.jobDescription);
   const rounds: CraftRound[] = [];
   let previousCrafted: CraftedResumeDoc | undefined;
   let rewriteInstructions: string[] | undefined;
@@ -122,6 +129,7 @@ export async function craftResume(input: {
       masterResume: input.masterResume,
       jobDescription: input.jobDescription,
       jobLocation: input.jobLocation,
+      jobKeywords,
       runtime: input.generator,
       previousCrafted,
       rewriteInstructions,
@@ -130,9 +138,11 @@ export async function craftResume(input: {
       step: `Heaven's Door · round ${round}/${maxRounds}`,
       percent: Math.min(95, base + 25),
     });
+    const keywordMatch = jobKeywords.length ? matchKeywords(resumeMarkdown, jobKeywords) : undefined;
     const judgment = await judgeResume({
       jobDescription: input.jobDescription,
       resumeMarkdown,
+      keywordMatch,
       runtime: input.judge,
     });
 
@@ -161,7 +171,9 @@ export async function craftResume(input: {
     }
 
     previousCrafted = crafted;
-    rewriteInstructions = judgment.rewriteInstructions;
+    rewriteInstructions = keywordMatch?.missed.length
+      ? [...judgment.rewriteInstructions, missedKeywordInstruction(keywordMatch.missed)]
+      : judgment.rewriteInstructions;
   }
 
   const last = rounds[rounds.length - 1];

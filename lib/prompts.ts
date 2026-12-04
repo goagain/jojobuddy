@@ -1,3 +1,4 @@
+import type { KeywordMatch } from "./ats-keywords";
 import type { ChatMessage } from "./llm";
 import type { CraftedResumeDoc } from "./crafted-schema";
 
@@ -12,7 +13,7 @@ Hard rules:
 4. Projects: include only projects with a plausible tie to the JD (stack, domain, scale, or tooling). Omit irrelevant side projects. You may shorten bullets; never invent project facts.
 5. Skills: surface JD-relevant categories and items first; drop or shorten categories with no JD tie.
 6. Rewrite every kept bullet as one tight STAR sentence (Situation/Task → Action → Result). Lead with strong verbs. Prefer quantified Results already present in the Master Resume; put the number near the end of the sentence.
-7. Extract JD keywords (stack, domain, seniority, soft skills) and weave them in naturally only when backed by Master Resume facts — no keyword stuffing, no fake tools (e.g. do not write TSDB/operators/GitOps unless the Master Resume supports them).
+7. Exact JD keywords: ATS filters match literal strings, so whenever the Master Resume supports a JD keyword (stack, domain, seniority, methodology, soft skills), write it exactly as the JD does — same words, spelling, hyphenation, abbreviation, and singular/plural. Replace the Master Resume's synonym, abbreviation, or paraphrase with the JD's term when both mean the same thing (Master "Postgres", JD "PostgreSQL" → "PostgreSQL"; Master "large-scale distributed services", JD "distributed systems" → "distributed systems"). Keep JD terms in their original language even when the resume is in another. Cover as many supported keywords as possible, preferably inside experience bullets and otherwise in skills or summary; once or twice each is enough. A related but different tool is not a synonym (MySQL is not PostgreSQL). Never alter company names, job titles, or degrees to fit a keyword. No keyword stuffing, no fake tools (e.g. do not write TSDB/operators/GitOps unless the Master Resume supports them).
 8. Match the JD language: Chinese JD → Chinese resume (language="zh"); English JD → English resume (language="en"). Mixed JD → follow the dominant language.
 9. Output JSON only (no Markdown, no fences) matching the schema below.
 10. One-page density: summary ≤ 2 sentences targeted at the JD; bullets one line each; omit empty link urls; keep education compact (school/degree/dates only unless highlights are JD-relevant).
@@ -66,11 +67,12 @@ JSON schema:
 }`;
 
 const STAR_ACK =
-  "Understood. Master Resume is the superset; I will keep every employment entry (no timeline gaps), select JD-relevant bullets and projects, omit off-topic bullets/projects, never invent numbers, keep summary tight, stay reverse-chronological, and add a separate 50–100 word third-person referral blurb.";
+  "Understood. Master Resume is the superset; I will keep every employment entry (no timeline gaps), select JD-relevant bullets and projects, omit off-topic bullets/projects, use the JD's exact keyword spelling wherever the Master Resume supports it, never invent numbers, keep summary tight, stay reverse-chronological, and add a separate 50–100 word third-person referral blurb.";
 
 export function buildStarPlatinumMessages(input: {
   masterResumeJson: string;
   jobDescription: string;
+  jobKeywords?: string[];
   rewriteInstructions?: string[];
   previousCraftedJson?: string;
 }): ChatMessage[] {
@@ -85,7 +87,7 @@ export function buildStarPlatinumMessages(input: {
       role: "user",
       content: `Target JD:
 ${input.jobDescription}
-
+${input.jobKeywords?.length ? `\nJD keywords (use this exact spelling for every one the Master Resume supports; skip the rest):\n${input.jobKeywords.map((word) => `- ${word}`).join("\n")}\n` : ""}
 Master Resume (superset — keep all roles and dates; select JD-relevant bullets and projects; omit off-topic bullets and irrelevant projects):
 ${input.masterResumeJson}
 
@@ -116,7 +118,7 @@ export const HEAVENS_DOOR_SYSTEM = `You are Heaven's Door, JoJobuddy's ATS / HR 
 You open the resume like a book: ATS keywords, results an HR can spot in 8 seconds, and seniority fit. Be cold, specific, and actionable. No fluff.
 
 Score dimensions (weighted overall):
-- keywordHit (30%): JD core stack, domain, and duty terms appear naturally (synonyms OK). Only mark missed for terms the resume could plausibly support from typical backend/observability careers — do not require niche products never mentioned as mandatory misses if close synonyms exist.
+- keywordHit (30%): JD core stack, domain, and duty terms appear naturally and verbatim, in the JD's own spelling. A synonym, abbreviation, or paraphrase earns only partial credit: ATS filters match literal strings. When the user message includes a verbatim keyword check, trust it over your own reading. Do not penalize heavily for niche products the resume shows no sign of supporting.
 - quantifiedImpact (30%): concrete numbers, baselines, time windows, or business outcomes already in the resume. If the resume has few numbers, score lower but do NOT instruct Star Platinum to invent metrics.
 - experienceMatch (20%): complexity, ownership, collaboration match JD level.
 - signalToNoise (20%): scannable, concise, JD-focused. Fluff, duplication, keyword dumps, long paragraphs, or off-topic product bullets → penalty.
@@ -141,6 +143,7 @@ Scoring:
 rewriteInstructions must be executable WITHOUT inventing facts, e.g.:
 - "Move the multi-tenant RBAC bullet earlier in its role and weave Kubernetes into the Action."
 - "Compress the summary to two sentences aimed at realtime analytics; drop soft filler."
+- "Replace 'Postgres' with the JD's exact term 'PostgreSQL'."
 - "Promote OpenTelemetry / Prometheus wording where those tools already appear in experience."
 - "Drop the Action Card and Jira automation bullets; they are off-topic for this JD."
 - "Omit the Jojobuddy project section — no tie to this JD."
@@ -173,6 +176,7 @@ const HEAVENS_ACK =
 export function buildHeavensDoorMessages(input: {
   jobDescription: string;
   resumeMarkdown: string;
+  keywordMatch?: KeywordMatch;
 }): ChatMessage[] {
   return [
     { role: "system", content: HEAVENS_DOOR_SYSTEM },
@@ -188,7 +192,7 @@ ${input.jobDescription}
 
 Tailored resume to judge:
 ${input.resumeMarkdown}
-
+${input.keywordMatch ? `\nVerbatim keyword check (computed by code):\nFound: ${input.keywordMatch.hit.join(", ") || "none"}\nNot found: ${input.keywordMatch.missed.join(", ") || "none"}\n` : ""}
 Open the book and score it. JSON only.`,
     },
   ];
@@ -295,7 +299,7 @@ requirements:
 
 keywords:
 - 12–28 ATS-relevant terms: stacks, tools, domains, seniority signals, methodologies.
-- Prefer exact phrases from the JD when possible (e.g. "distributed systems", "on-call", "Rust").
+- Copy each keyword character for character from the JD (e.g. "distributed systems", "on-call", "Rust"). Never expand, abbreviate, translate, or paraphrase; terms that are not literally in the JD are discarded.
 - No generic filler ("team player", "fast-paced") unless the JD emphasizes them.
 - Deduplicate; keep each keyword short (1–4 words).
 
