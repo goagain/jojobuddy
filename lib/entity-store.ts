@@ -1,7 +1,7 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDb } from "./db";
 import { runOnce } from "./run-once";
-import type { Job, JobSummary, Profile, ProfileSummary, SourceRecord } from "./entities";
+import type { Job, JobSummary, Profile, ProfileBackup, ProfileSummary, SourceRecord } from "./entities";
 import { deleteCraftsForJob, deleteCraftsForProfile, deleteCraftsForJobs } from "./craft-store";
 import { normalizeCompanyName } from "./job-company";
 import { normalizePostedAt } from "./parse-posted-at";
@@ -17,6 +17,17 @@ type ProfileDoc = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+type ProfileBackupDoc = {
+  _id?: ObjectId;
+  userId: string;
+  profileId: string;
+  name: string;
+  resume: MasterResume;
+  savedAt: Date;
+};
+
+const MAX_PROFILE_BACKUPS = 20;
 
 type JobDoc = {
   _id?: ObjectId;
@@ -81,6 +92,10 @@ async function profiles(): Promise<Collection<ProfileDoc>> {
   return (await getDb()).collection<ProfileDoc>("profiles");
 }
 
+async function profileBackups(): Promise<Collection<ProfileBackupDoc>> {
+  return (await getDb()).collection<ProfileBackupDoc>("profile_backups");
+}
+
 async function jobs(): Promise<Collection<JobDoc>> {
   return (await getDb()).collection<JobDoc>("job_descriptions");
 }
@@ -88,9 +103,11 @@ async function jobs(): Promise<Collection<JobDoc>> {
 export async function ensureEntityIndexes() {
   return runOnce("entity-indexes", async () => {
     const profileCol = await profiles();
+    const backupCol = await profileBackups();
     const jobCol = await jobs();
     await Promise.all([
       profileCol.createIndex({ userId: 1, updatedAt: -1 }),
+      backupCol.createIndex({ userId: 1, profileId: 1, savedAt: -1 }),
       jobCol.createIndex({ userId: 1, updatedAt: -1 }),
       jobCol.createIndex({ userId: 1, createdAt: 1 }),
     ]);
@@ -177,9 +194,61 @@ export async function updateProfile(
   return result ? toProfile(result) : null;
 }
 
+export async function listProfileBackups(userId: string, profileId: string): Promise<ProfileBackup[]> {
+  const docs = await (await profileBackups())
+    .find({ userId, profileId })
+    .project<{ _id: ObjectId; name: string; savedAt: Date }>({ name: 1, savedAt: 1 })
+    .sort({ savedAt: -1 })
+    .toArray();
+  return docs.map((doc) => ({ id: doc._id.toHexString(), name: doc.name, savedAt: iso(doc.savedAt) }));
+}
+
+export async function getProfileBackup(
+  userId: string,
+  profileId: string,
+  backupId: string,
+): Promise<{ name: string; resume: MasterResume } | null> {
+  const doc = await (await profileBackups()).findOne({ _id: new ObjectId(backupId), userId, profileId });
+  return doc ? { name: doc.name, resume: doc.resume } : null;
+}
+
+/**
+ * Save a backup of `current`, then write the new resume. Returns null without writing
+ * if the profile changed after `current` was read.
+ */
+export async function replaceResumeWithBackup(
+  userId: string,
+  current: Profile,
+  next: { name?: string; resume: MasterResume },
+): Promise<{ profile: Profile; backupId: string } | null> {
+  const backups = await profileBackups();
+  const { insertedId } = await backups.insertOne({
+    userId,
+    profileId: current.id,
+    name: current.name,
+    resume: current.resume,
+    savedAt: new Date(),
+  });
+  const updated = await (await profiles()).findOneAndUpdate(
+    { _id: new ObjectId(current.id), userId, updatedAt: new Date(current.updatedAt) },
+    { $set: { name: next.name?.trim() || current.name, resume: sortResumeByTime(next.resume), updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!updated) {
+    await backups.deleteOne({ _id: insertedId });
+    return null;
+  }
+  const stale = (await listProfileBackups(userId, current.id)).slice(MAX_PROFILE_BACKUPS);
+  if (stale.length) await backups.deleteMany({ _id: { $in: stale.map((item) => new ObjectId(item.id)) } });
+  return { profile: toProfile(updated), backupId: insertedId.toHexString() };
+}
+
 export async function deleteProfile(userId: string, id: string): Promise<boolean> {
   const result = await (await profiles()).deleteOne({ _id: new ObjectId(id), userId });
-  if (result.deletedCount > 0) await deleteCraftsForProfile(id);
+  if (result.deletedCount > 0) {
+    await deleteCraftsForProfile(id);
+    await (await profileBackups()).deleteMany({ userId, profileId: id });
+  }
   return result.deletedCount > 0;
 }
 

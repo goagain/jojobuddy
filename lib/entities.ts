@@ -21,6 +21,12 @@ export type Profile = {
   updatedAt: string;
 };
 
+export type ProfileBackup = {
+  id: string;
+  name: string;
+  savedAt: string;
+};
+
 export type ProfileSummary = {
   id: string;
   name: string;

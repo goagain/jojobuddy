@@ -57,6 +57,8 @@ claude mcp add --transport http jojobuddy http://localhost:3000/api/mcp --header
 | 工具 | 作用 |
 |------|------|
 | `list_profiles` | 列出母简历档案 |
+| `get_profile` / `update_profile` | 读取、修改母简历；每次修改前自动备份（保留最近 20 份） |
+| `restore_profile` | 恢复备份的母简历 |
 | `list_jobs` / `get_job` | 查找、读取已保存的职位 |
 | `get_crafted_resume` | 读取定制简历、分数和关键词命中情况 |
 | `import_job` | 用链接或粘贴的文本保存职位（后台任务） |

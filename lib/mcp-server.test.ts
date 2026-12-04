@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   userIdFromBearer: vi.fn(),
   listProfiles: vi.fn(),
   getProfile: vi.fn(),
+  getProfileBackup: vi.fn(),
+  listProfileBackups: vi.fn(),
+  replaceResumeWithBackup: vi.fn(),
   listJobs: vi.fn(),
   getJob: vi.fn(),
   getCraftedResume: vi.fn(),
@@ -21,6 +24,9 @@ vi.mock("@/lib/token-store", () => ({ userIdFromBearer: mocks.userIdFromBearer }
 vi.mock("./entity-store", () => ({
   listProfiles: mocks.listProfiles,
   getProfile: mocks.getProfile,
+  getProfileBackup: mocks.getProfileBackup,
+  listProfileBackups: mocks.listProfileBackups,
+  replaceResumeWithBackup: mocks.replaceResumeWithBackup,
   listJobs: mocks.listJobs,
   getJob: mocks.getJob,
 }));
@@ -35,6 +41,7 @@ vi.mock("./work-store", () => ({
 
 import { POST } from "../app/api/mcp/route";
 import { pickModel } from "./mcp-server";
+import { masterResumeSchema } from "./schema";
 
 const PROFILE = "a".repeat(24);
 const JOB = "b".repeat(24);
@@ -87,7 +94,7 @@ describe("/api/mcp", () => {
     expect(mocks.userIdFromBearer).not.toHaveBeenCalled();
   });
 
-  it("offers exactly the seven tools", async () => {
+  it("offers exactly the ten tools", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     await client.close();
@@ -95,10 +102,13 @@ describe("/api/mcp", () => {
       "craft_resume",
       "get_crafted_resume",
       "get_job",
+      "get_profile",
       "get_task_status",
       "import_job",
       "list_jobs",
       "list_profiles",
+      "restore_profile",
+      "update_profile",
     ]);
   });
 
@@ -187,6 +197,63 @@ describe("/api/mcp", () => {
     });
     const { data } = await call("get_crafted_resume", { profileId: PROFILE, jobId: JOB });
     expect(data).toMatchObject({ resumeMarkdown: "# mine", editedByUser: true });
+  });
+});
+
+describe("master resume edits", () => {
+  const updatedAt = "2026-12-04T00:00:00.000Z";
+  const resume = masterResumeSchema.parse({
+    identity: { name: "Jo", email: "jo@example.com", links: [{ label: "Site", url: "https://jo.test" }] },
+    skills: [{ category: "Languages", items: ["Go"] }],
+    experiences: [{ id: "e1", company: "Acme", title: "SRE" }],
+  });
+  const profile = { id: PROFILE, name: "Main", updatedAt, resume };
+
+  beforeEach(() => {
+    mocks.getProfile.mockResolvedValue(profile);
+    mocks.listProfileBackups.mockResolvedValue([]);
+    mocks.replaceResumeWithBackup.mockImplementation(async (_user, current, next) => ({
+      profile: { ...current, ...next, name: next.name ?? current.name },
+      backupId: TASK,
+    }));
+  });
+
+  it("changes only the sections and identity fields that were sent", async () => {
+    const { data } = await call("update_profile", {
+      profileId: PROFILE,
+      updatedAt,
+      resume: { identity: { headline: "AI Engineer" }, skills: [{ category: "AI", items: ["Agents"] }] },
+    });
+    expect(mocks.replaceResumeWithBackup).toHaveBeenCalledWith("user-1", profile, expect.anything());
+    expect(data.backupId).toBe(TASK);
+    expect(data.resume).toEqual({
+      ...resume,
+      identity: { ...resume.identity, headline: "AI Engineer" },
+      skills: [{ category: "AI", items: ["Agents"] }],
+    });
+  });
+
+  it("refuses stale, empty, and misspelled edits without writing", async () => {
+    const stale = await call("update_profile", { profileId: PROFILE, updatedAt: "old", resume: { skills: [] } });
+    expect(stale.text).toContain("get_profile again");
+    expect((await call("update_profile", { profileId: PROFILE, updatedAt, resume: {} })).isError).toBe(true);
+    expect((await call("update_profile", { profileId: PROFILE, updatedAt, resume: { skill: [] } })).isError).toBe(true);
+    expect(mocks.replaceResumeWithBackup).not.toHaveBeenCalled();
+  });
+
+  it("reports an edit that lost a race", async () => {
+    mocks.replaceResumeWithBackup.mockResolvedValue(null);
+    const lost = await call("update_profile", { profileId: PROFILE, updatedAt, resume: { softSkills: ["Mentoring"] } });
+    expect(lost.text).toContain("get_profile again");
+  });
+
+  it("restores a backup that belongs to the profile", async () => {
+    const backup = { name: "Before", resume: { ...resume, skills: [] } };
+    mocks.getProfileBackup.mockResolvedValueOnce(backup).mockResolvedValueOnce(null);
+    const args = { profileId: PROFILE, updatedAt, backupId: JOB };
+    expect((await call("restore_profile", args)).data).toMatchObject({ name: "Before", resume: { skills: [] } });
+    expect(mocks.getProfileBackup).toHaveBeenCalledWith("user-1", PROFILE, JOB);
+    expect((await call("restore_profile", args)).text).toContain("Backup not found");
   });
 });
 

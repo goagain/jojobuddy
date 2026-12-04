@@ -57,6 +57,8 @@ claude mcp add --transport http jojobuddy http://localhost:3000/api/mcp --header
 | Tool | What it does |
 |------|--------------|
 | `list_profiles` | List master resume profiles |
+| `get_profile` / `update_profile` | Read and edit a master resume; each edit saves a backup (last 20 kept) |
+| `restore_profile` | Bring back a backed-up master resume |
 | `list_jobs` / `get_job` | Find and read saved jobs |
 | `get_crafted_resume` | Read the tailored resume, score, and keyword hits |
 | `import_job` | Save a job from a URL or pasted text (background task) |
