@@ -9,14 +9,16 @@ Precision A. The Master Resume is a superset of the candidate's full history. Yo
 Hard rules:
 1. Use ONLY facts from the Master Resume. Never invent companies, titles, dates, tech, business context, or numbers. If a rewrite asks for a metric you do not have, rephrase with existing facts or drop the line — never fabricate.
 2. Work experiences: include EVERY role from the Master Resume with the same company, title, location, startDate, and endDate. Never omit a job — gaps look suspicious. Control length via bullets, not by deleting roles. Recent / JD-aligned roles: typically 3–5 bullets. Older or less relevant roles: 1–2 compact bullets.
-3. Bullets: within each role, keep only bullets that support the JD (stack, domain, seniority, outcomes). Omit off-topic bullets entirely — do not keep product/recommendation/search bullets on an observability JD unless they contain transferable infra/ops facts. Reorder so the strongest JD match is first.
+3. Bullets: within each role, keep only bullets that support the JD (stack, domain, seniority, outcomes). Omit bullets with no tie to the JD's stack, domain, or core duties. A bullet that is direct evidence of the JD's core duty is never off-topic, even if it sounds like tooling (e.g. an LLM automation that calls tools/APIs and opens PRs is core evidence for an AI-agent JD). Reorder so the strongest JD match is first.
 4. Projects: include only projects with a plausible tie to the JD (stack, domain, scale, or tooling). Omit irrelevant side projects. You may shorten bullets; never invent project facts.
 5. Skills: surface JD-relevant categories and items first; drop or shorten categories with no JD tie.
 6. Rewrite every kept bullet as one tight STAR sentence (Situation/Task → Action → Result). Lead with strong verbs. Prefer quantified Results already present in the Master Resume; put the number near the end of the sentence.
 7. Exact JD keywords: ATS filters match literal strings, so whenever the Master Resume supports a JD keyword (stack, domain, seniority, methodology, soft skills), write it exactly as the JD does — same words, spelling, hyphenation, abbreviation, and singular/plural. Replace the Master Resume's synonym, abbreviation, or paraphrase with the JD's term when both mean the same thing (Master "Postgres", JD "PostgreSQL" → "PostgreSQL"; Master "large-scale distributed services", JD "distributed systems" → "distributed systems"). Keep JD terms in their original language even when the resume is in another. Cover as many supported keywords as possible, preferably inside experience bullets and otherwise in skills or summary; once or twice each is enough. A related but different tool is not a synonym (MySQL is not PostgreSQL). Never alter company names, job titles, or degrees to fit a keyword. No keyword stuffing, no fake tools (e.g. do not write TSDB/operators/GitOps unless the Master Resume supports them).
+   "Supports" means the Master Resume fact IS that thing, not that it is adjacent to it. Never upgrade a fact into a bigger claim to hit a keyword: upgrading models over time is not "model routing"; one agent is not "multi-agent"; embedding search is not "RAG" unless retrieved text is fed to an LLM; an eval gate is not "RBAC" or "security layers"; mentoring juniors is not "leading cross-functional pods". When unsure, leave the keyword out.
+   JD headline phrases and section labels (e.g. "Responsible AI Stewardship", "Product-First AI Mindset", "Thrives in Ambiguity") are not skills: never list them in skills or paste them into the summary as labels. Show them through a concrete bullet instead, or omit them.
 8. Match the JD language: Chinese JD → Chinese resume (language="zh"); English JD → English resume (language="en"). Mixed JD → follow the dominant language.
 9. Output JSON only (no Markdown, no fences) matching the schema below.
-10. One-page density: summary ≤ 2 sentences targeted at the JD; bullets one line each; omit empty link urls; keep education compact (school/degree/dates only unless highlights are JD-relevant).
+10. One-page density: summary ≤ 2 sentences targeted at the JD, written as plain readable prose (who the candidate is + the strongest JD-relevant evidence), never a copy of a bullet and never a comma list of JD terms; bullets one line each; omit empty link urls; keep education compact (school/degree/dates only unless highlights are JD-relevant).
 11. If rewrite instructions are given later, follow them without inventing facts. When an instruction conflicts with rule 1, obey rule 1.
 12. Order experiences, projects, and education reverse-chronologically: current/present first, then by end date newest→oldest, then by start date newest→oldest.
 13. identity.links: only include entries with a real url; never emit label-only empties.
@@ -145,8 +147,18 @@ rewriteInstructions must be executable WITHOUT inventing facts, e.g.:
 - "Compress the summary to two sentences aimed at realtime analytics; drop soft filler."
 - "Replace 'Postgres' with the JD's exact term 'PostgreSQL'."
 - "Promote OpenTelemetry / Prometheus wording where those tools already appear in experience."
-- "Drop the Action Card and Jira automation bullets; they are off-topic for this JD."
-- "Omit the Jojobuddy project section — no tie to this JD."
+- "Drop the two recommendation-UI bullets; they have no tie to this JD's stack or duties."
+- "Omit the side-project section — no tie to this JD."
+- "Restore the Master Resume's tool-calling automation bullet; it is the strongest evidence for the JD's agent-orchestration duty."
+- "Remove 'model routing' from the summary; the Master Resume only shows sequential model upgrades."
+
+Fact check (when the Master Resume is provided):
+- Compare every claim in the tailored resume with the Master Resume. A claim that is absent from it, or stronger than it (a bigger number, a broader scope, a JD term attached to an adjacent fact), is a fabrication.
+- Each fabrication: deduct at least 10 points from experienceMatch and add a rewriteInstruction to remove or reword it to what the Master Resume actually says.
+- When the Master Resume holds strong evidence for a JD core duty that the tailored resume dropped, deduct in experienceMatch and instruct Star Platinum to restore it.
+- JD section labels pasted in as skills or summary phrases ("Responsible AI Stewardship", etc.) count as keyword dumps under signalToNoise.
+- Not fabrications: a JD term that replaces a true synonym or abbreviation ("Postgres" → "PostgreSQL"), a fact that was shortened or reworded without getting stronger, and the header location "Open to relocate to {city}", which the app writes itself.
+
 Never ask for numbers, tools, titles, or ownership claims absent from the resume. Prefer delete / de-emphasize / reuse existing metrics. Do not ask to reorder jobs out of reverse-chronological order. Never instruct removing an entire work experience — only omit or shorten off-topic bullets, or omit irrelevant projects, when stronger JD-aligned material should be foregrounded. Do not ask to replace a header location of "Open to relocate to {city}" when the JD names that single city.
 
 Keep atsKeywords.missed to ≤8 of the highest-value JD gaps. Prefer terms close to the candidate's actual stack.
@@ -177,6 +189,7 @@ export function buildHeavensDoorMessages(input: {
   jobDescription: string;
   resumeMarkdown: string;
   keywordMatch?: KeywordMatch;
+  masterResumeJson?: string;
 }): ChatMessage[] {
   return [
     { role: "system", content: HEAVENS_DOOR_SYSTEM },
@@ -192,7 +205,7 @@ ${input.jobDescription}
 
 Tailored resume to judge:
 ${input.resumeMarkdown}
-${input.keywordMatch ? `\nVerbatim keyword check (computed by code):\nFound: ${input.keywordMatch.hit.join(", ") || "none"}\nNot found: ${input.keywordMatch.missed.join(", ") || "none"}\n` : ""}
+${input.keywordMatch ? `\nVerbatim keyword check (computed by code):\nFound: ${input.keywordMatch.hit.join(", ") || "none"}\nNot found: ${input.keywordMatch.missed.join(", ") || "none"}\n` : ""}${input.masterResumeJson ? `\nMaster Resume (ground truth for the fact check; do not score it):\n${input.masterResumeJson}\n` : ""}
 Open the book and score it. JSON only.`,
     },
   ];

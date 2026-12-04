@@ -84,6 +84,7 @@ export async function judgeResume(input: {
   jobDescription: string;
   resumeMarkdown: string;
   keywordMatch?: KeywordMatch;
+  masterResumeJson?: string;
   runtime: LlmRuntime;
 }): Promise<Judgment> {
   const content = await chat({
@@ -115,6 +116,7 @@ export async function craftResume(input: {
   };
 
   const jobKeywords = verbatimJobKeywords(input.jobKeywords ?? [], input.jobDescription);
+  const masterResumeJson = JSON.stringify(sortResumeByTime(input.masterResume), null, 2);
   const rounds: CraftRound[] = [];
   let previousCrafted: CraftedResumeDoc | undefined;
   let rewriteInstructions: string[] | undefined;
@@ -143,6 +145,7 @@ export async function craftResume(input: {
       jobDescription: input.jobDescription,
       resumeMarkdown,
       keywordMatch,
+      masterResumeJson,
       runtime: input.judge,
     });
 
