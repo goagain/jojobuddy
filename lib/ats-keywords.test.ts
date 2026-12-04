@@ -22,12 +22,25 @@ describe("verbatimJobKeywords", () => {
   });
 });
 
+describe("Unicode hyphens", () => {
+  it("keeps a JD keyword written with a non-breaking hyphen", () => {
+    expect(verbatimJobKeywords(["on-call"], "Join the on\u2011call rotation")).toEqual(["on-call"]);
+  });
+});
+
 describe("matchKeywords", () => {
   it("does not match inside longer terms or accept variants", () => {
     expect(matchKeywords("JavaScript, C++, Postgres, REST APIs", ["Java", "C", "C++", "PostgreSQL", "REST API"])).toEqual({
       hit: ["C++"],
       missed: ["Java", "C", "PostgreSQL", "REST API"],
     });
+  });
+
+  it("does not mistake everyday words or compound terms for short keywords", () => {
+    expect(
+      matchKeywords("Helped R&D go live and did the rest in Next.js", ["Go", "REST", "R", "JS"]).hit,
+    ).toEqual([]);
+    expect(matchKeywords("Go, R and REST with ASP.NET", ["Go", "R", "REST", ".NET"]).missed).toEqual([]);
   });
 
   it("matches next to Chinese text and punctuation", () => {
@@ -62,7 +75,7 @@ describe("craftResume keywords", () => {
     chat
       .mockResolvedValueOnce(resume("Postgres"))
       .mockResolvedValueOnce(judgment(70))
-      .mockResolvedValueOnce(resume("PostgreSQL"))
+      .mockResolvedValueOnce(resume("PostgreSQL on\u2011call"))
       .mockResolvedValueOnce(judgment(95));
 
     const runtime = { kind: "mock" } as LlmRuntime;
@@ -80,6 +93,7 @@ describe("craftResume keywords", () => {
     expect(prompt(1)).toContain("Not found: PostgreSQL");
     expect(prompt(2)).toContain('do not appear verbatim in the resume: "PostgreSQL"');
     expect(result.rounds[0].judgment.atsKeywords).toEqual({ hit: [], missed: ["PostgreSQL"] });
+    expect(result.resumeMarkdown).toContain("on-call");
     expect(result.judgment.atsKeywords).toEqual({ hit: ["PostgreSQL"], missed: [] });
   });
 });

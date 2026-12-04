@@ -2,7 +2,7 @@ import {
   buildHeavensDoorMessages,
   buildStarPlatinumMessages,
 } from "./prompts";
-import { type KeywordMatch, matchKeywords, missedKeywordInstruction, verbatimJobKeywords } from "./ats-keywords";
+import { type KeywordMatch, asciiHyphens, matchKeywords, missedKeywordInstruction, verbatimJobKeywords } from "./ats-keywords";
 import { chat, extractJsonObject } from "./llm";
 import type { LlmRuntime, UsedModel } from "./llm-types";
 import {
@@ -70,7 +70,7 @@ export async function generateResume(input: {
   });
 
   const crafted = parseAndNormalizeCrafted(
-    extractJsonObject(content),
+    extractJsonObject(asciiHyphens(content)),
     input.masterResume,
     input.jobLocation,
   );
