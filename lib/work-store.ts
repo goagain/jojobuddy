@@ -5,16 +5,16 @@ import { runOnce } from "./run-once";
 import {
   workPriority,
   type PublicWorkJob,
+  type WorkInput,
   type WorkJobType,
+  type WorkPayloads,
   type WorkProgress,
 } from "./work-types";
 
-export type WorkJobDoc = {
+export type WorkJobDoc = WorkInput & {
   _id?: ObjectId;
   userId: string;
-  type: WorkJobType;
   status: "queued" | "running" | "succeeded" | "failed";
-  payload: unknown;
   result?: unknown;
   error?: string;
   progress?: WorkProgress;
@@ -73,17 +73,11 @@ function toPublic(doc: WorkJobDoc): PublicWorkJob {
   };
 }
 
-export async function enqueueWork(input: {
-  userId: string;
-  type: WorkJobType;
-  payload: unknown;
-}): Promise<PublicWorkJob> {
+export async function enqueueWork(input: WorkInput & { userId: string }): Promise<PublicWorkJob> {
   const now = new Date();
   const doc: WorkJobDoc = {
-    userId: input.userId,
-    type: input.type,
+    ...input,
     status: "queued",
-    payload: input.payload,
     priority: workPriority(input.type),
     attempts: 0,
     maxAttempts: 3,
@@ -110,8 +104,8 @@ export async function listActiveCraftJobs(userId: string) {
     .toArray();
 
   return docs.flatMap((doc) => {
-    if (!doc._id) return [];
-    const payload = doc.payload as { profileId?: string; jobId?: string };
+    if (!doc._id || doc.type !== "craft") return [];
+    const { payload } = doc;
     if (!payload.profileId || !payload.jobId) return [];
     return [
       {
@@ -204,13 +198,19 @@ export async function hasHigherPriorityQueued(priority: number): Promise<boolean
 }
 
 /** Put a background job back on the queue without burning a retry. */
-export async function releaseForHigherPriority(id: string, payload: unknown, progress: WorkProgress) {
+export async function releaseForHigherPriority<T extends WorkJobType>(
+  id: string,
+  type: T,
+  payload: WorkPayloads[T],
+  progress: WorkProgress,
+) {
   const result = await (await jobs()).updateOne(
-    { _id: new ObjectId(id), status: "running", lockedBy: workerId() },
+    { _id: new ObjectId(id), type, status: "running", lockedBy: workerId() },
     {
       $set: {
         status: "queued",
-        payload,
+        // The driver cannot relate $set to a union document; the signature already checks it.
+        payload: payload as never,
         progress,
         updatedAt: new Date(),
       },

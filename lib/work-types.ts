@@ -53,7 +53,7 @@ export type AnalyzeJobPayload = {
 };
 
 /** Parse a posting and save it as a job. Used by MCP, which has no editor to review the fields in. */
-export type ImportJobPayload = { url: string; text?: undefined } | { text: string; url?: undefined };
+export type ImportJobPayload = { url: string } | { text: string };
 
 export type RefreshJobsPayload = {
   jobIds?: string[];
@@ -89,6 +89,25 @@ export type CraftPayload = {
     maxRounds?: number;
   };
 };
+
+/** The payload each job type carries. Adding a job type without one is a compile error. */
+export type WorkPayloads = {
+  parse_url: ParseUrlPayload;
+  parse_resume: ParseResumePayload;
+  analyze_job: AnalyzeJobPayload;
+  import_job: ImportJobPayload;
+  craft: CraftPayload;
+  refresh_jobs: RefreshJobsPayload;
+  discover_board: DiscoverBoardPayload;
+  crawl_board: CrawlBoardPayload;
+  score_board: ScoreBoardPayload;
+  crawl_interview: CrawlInterviewPayload;
+};
+
+/** A job type paired with its own payload, so checking `type` narrows `payload`. */
+export type WorkInput = {
+  [T in WorkJobType]: { type: T; payload: WorkPayloads[T] };
+}[WorkJobType];
 
 export type PublicWorkJob = {
   id: string;

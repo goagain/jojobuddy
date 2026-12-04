@@ -87,11 +87,12 @@ export function createJojoMcpServer(userId: string): McpServer {
     async ({ jobId }) => {
       const job = await getJob(jobId, userId);
       if (!job) throw new Error("Job not found");
-      const { sourceText: _sourceText, parsedText, ...rest } = job;
       return json({
-        ...rest,
-        description: parsedText.slice(0, MAX_JD_CHARS),
-        truncated: parsedText.length > MAX_JD_CHARS,
+        ...job,
+        sourceText: undefined,
+        parsedText: undefined,
+        description: job.parsedText.slice(0, MAX_JD_CHARS),
+        truncated: job.parsedText.length > MAX_JD_CHARS,
       });
     },
   );
@@ -139,7 +140,8 @@ export function createJojoMcpServer(userId: string): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async ({ url, text }) => {
-      const task = await enqueueWork({ userId, type: "import_job", payload: url ? { url } : { text } });
+      const payload = url ? { url } : { text: text ?? "" };
+      const task = await enqueueWork({ userId, type: "import_job", payload });
       return json({ taskId: task.id, status: task.status, workerOnline: await isWorkerOnline() });
     },
   );

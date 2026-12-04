@@ -10,7 +10,6 @@ import { structureResume } from "./parse-resume";
 import { uid } from "./resume-factory";
 import { crawlSavedInterview } from "./interview/run";
 import { crawlSavedBoard, discoverSavedBoard, scoreSavedBoard } from "./job-boards/run";
-import type { AnalyzeJobPayload, CraftPayload, CrawlBoardPayload, CrawlInterviewPayload, DiscoverBoardPayload, ImportJobPayload, ParseResumePayload, ParseUrlPayload, RefreshJobsPayload, ScoreBoardPayload } from "./work-types";
 import { workPriority } from "./work-types";
 import type { WorkJobDoc } from "./work-store";
 import { hasHigherPriorityQueued, releaseForHigherPriority, updateWorkProgress } from "./work-store";
@@ -23,20 +22,21 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   if (!job.userId) throw new Error("Work job is missing userId");
 
   if (job.type === "parse_url") {
-    return parseJobUrl(id, job.userId, (job.payload as ParseUrlPayload).url);
+    return parseJobUrl(id, job.userId, job.payload.url);
   }
 
   if (job.type === "import_job") {
-    const payload = job.payload as ImportJobPayload;
-    const fields = payload.url
-      ? await parseJobUrl(id, job.userId, payload.url)
-      : await parseJobText(id, job.userId, payload.text ?? "");
+    const { payload } = job;
+    const fields =
+      "url" in payload
+        ? await parseJobUrl(id, job.userId, payload.url)
+        : await parseJobText(id, job.userId, payload.text);
     const saved = await createJob(job.userId, fields);
     return { id: saved.id, title: saved.title, company: saved.company, location: saved.location };
   }
 
   if (job.type === "analyze_job") {
-    const payload = job.payload as AnalyzeJobPayload;
+    const payload = job.payload;
     await updateWorkProgress(id, { step: "Analyzing requirements and keywords", percent: 30 });
     const runtime = await pickParseRuntime(job.userId, payload.modelId || undefined);
     const insights = await analyzeJobDescription(payload.text, runtime, {
@@ -46,7 +46,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   if (job.type === "refresh_jobs") {
-    const payload = job.payload as RefreshJobsPayload;
+    const payload = job.payload;
     await updateWorkProgress(id, { step: "Loading URL jobs", percent: 5 });
     const runtime = await pickParseRuntime(job.userId);
     const result = await refreshUserJobs(job.userId, runtime, async (step, percent) => {
@@ -56,7 +56,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
       nextIndex: payload.nextIndex,
       shouldYield: () => hasHigherPriorityQueued(workPriority(job.type)),
       onYield: (state) =>
-        releaseForHigherPriority(id, state, {
+        releaseForHigherPriority(id, job.type, state, {
           step: "Paused — job import and resume craft go first",
           percent: 0,
         }),
@@ -65,14 +65,14 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   if (job.type === "discover_board") {
-    const payload = job.payload as DiscoverBoardPayload;
+    const payload = job.payload;
     return discoverSavedBoard(payload.boardId, job.userId, async (step, percent) => {
       await updateWorkProgress(id, { step, percent });
     });
   }
 
   if (job.type === "crawl_board") {
-    const payload = job.payload as CrawlBoardPayload;
+    const payload = job.payload;
     return crawlSavedBoard(
       payload.boardId,
       job.userId,
@@ -86,14 +86,14 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   if (job.type === "crawl_interview") {
-    const payload = job.payload as CrawlInterviewPayload;
+    const payload = job.payload;
     return crawlSavedInterview(payload.digestId, job.userId, async (step, percent) => {
       await updateWorkProgress(id, { step, percent });
     });
   }
 
   if (job.type === "score_board") {
-    const payload = job.payload as ScoreBoardPayload;
+    const payload = job.payload;
     return scoreSavedBoard(
       payload.boardId,
       job.userId,
@@ -106,7 +106,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   if (job.type === "parse_resume") {
-    const payload = job.payload as ParseResumePayload;
+    const payload = job.payload;
     await updateWorkProgress(id, { step: "Model structuring resume", percent: 30 });
     const runtime = await pickParseRuntime(job.userId, payload.modelId || undefined);
     const resume = await structureResume(payload.text, runtime);
@@ -124,7 +124,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   if (job.type === "craft") {
-    const payload = job.payload as CraftPayload;
+    const payload = job.payload;
     await updateWorkProgress(id, { step: "Loading profile and job", percent: 8 });
     const userId = job.userId;
     const [profile, jobDesc, generator, judge] = await Promise.all([
@@ -162,7 +162,8 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
     };
   }
 
-  throw new Error(`Unknown work type: ${job.type}`);
+  const unhandled: never = job;
+  throw new Error(`Unknown work type: ${(unhandled as WorkJobDoc).type}`);
 }
 
 async function parseJobUrl(workId: string, userId: string, url: string) {
@@ -214,12 +215,14 @@ async function parseJobText(workId: string, userId: string, raw: string) {
   };
 }
 
-function boardPriorityControl(job: WorkJobDoc, id: string) {
-  const payload = job.payload as { resumeScoring?: boolean };
+function boardPriorityControl(
+  job: Extract<WorkJobDoc, { type: "crawl_board" | "score_board" }>,
+  id: string,
+) {
   return {
-    resumeScoring: payload.resumeScoring,
+    resumeScoring: job.payload.resumeScoring,
     shouldYield: () => hasHigherPriorityQueued(workPriority(job.type)),
     pause: (step: string, percent: number) =>
-      releaseForHigherPriority(id, { ...(job.payload as Record<string, unknown>), resumeScoring: true }, { step, percent }),
+      releaseForHigherPriority(id, job.type, { ...job.payload, resumeScoring: true }, { step, percent }),
   };
 }
