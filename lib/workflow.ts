@@ -3,7 +3,7 @@ import {
   buildStarPlatinumMessages,
 } from "./prompts";
 import { type KeywordMatch, asciiHyphens, matchKeywords, missedKeywordInstruction, verbatimJobKeywords } from "./ats-keywords";
-import { chat, extractJsonObject } from "./llm";
+import { chat, extractJsonObject, type ReasoningEffort } from "./llm";
 import type { LlmRuntime, UsedModel } from "./llm-types";
 import {
   type Judgment,
@@ -18,6 +18,14 @@ import { sortResumeByTime } from "./resume-factory";
 import type { CraftOptions, CraftResult, CraftRound } from "./types";
 
 export type { CraftOptions, CraftResult, CraftRound };
+
+/**
+ * Medium spends most of each call on hidden reasoning. For the judge it caught no more
+ * planted false claims than low; a stronger judge model did.
+ */
+const CRAFT_EFFORT: ReasoningEffort = "low";
+/** Third rounds rarely raised the score but added about two minutes. */
+const DEFAULT_MAX_ROUNDS = 2;
 
 function toUsed(runtime: LlmRuntime): UsedModel {
   return {
@@ -58,6 +66,7 @@ export async function generateResume(input: {
   const content = await chat({
     runtime: input.runtime,
     json: true,
+    reasoningEffort: CRAFT_EFFORT,
     messages: buildStarPlatinumMessages({
       masterResumeJson: JSON.stringify(sortResumeByTime(input.masterResume), null, 2),
       jobDescription: input.jobDescription,
@@ -90,6 +99,7 @@ export async function judgeResume(input: {
   const content = await chat({
     runtime: input.runtime,
     json: true,
+    reasoningEffort: CRAFT_EFFORT,
     messages: buildHeavensDoorMessages(input),
   });
 
@@ -109,7 +119,7 @@ export async function craftResume(input: {
 }): Promise<CraftResult> {
   const autoRefine = input.options?.autoRefine ?? true;
   const threshold = input.options?.threshold ?? 85;
-  const maxRounds = input.options?.maxRounds ?? 3;
+  const maxRounds = input.options?.maxRounds ?? DEFAULT_MAX_ROUNDS;
   const usedModels = {
     generator: toUsed(input.generator),
     judge: toUsed(input.judge),
@@ -120,6 +130,20 @@ export async function craftResume(input: {
   const rounds: CraftRound[] = [];
   let previousCrafted: CraftedResumeDoc | undefined;
   let rewriteInstructions: string[] | undefined;
+
+  const finish = (stoppedReason: CraftResult["stoppedReason"]): CraftResult => {
+    // A rewrite can score lower than the round before it. On a tie, keep the later one.
+    const best = rounds.reduce((top, item) => (item.judgment.overall >= top.judgment.overall ? item : top));
+    return {
+      resumeMarkdown: best.resumeMarkdown,
+      crafted: best.crafted,
+      judgment: best.judgment,
+      rounds,
+      finalRound: best.round,
+      stoppedReason,
+      usedModels,
+    };
+  };
 
   for (let round = 1; round <= maxRounds; round += 1) {
     const base = Math.round(((round - 1) / maxRounds) * 100);
@@ -149,28 +173,13 @@ export async function craftResume(input: {
       runtime: input.judge,
     });
 
+    const previousOverall = rounds.at(-1)?.judgment.overall;
     rounds.push({ round, resumeMarkdown, crafted, judgment });
 
-    if (judgment.overall >= 90) {
-      return {
-        resumeMarkdown,
-        crafted,
-        judgment,
-        rounds,
-        stoppedReason: "s_rank",
-        usedModels,
-      };
-    }
-
-    if (!autoRefine || judgment.overall >= threshold) {
-      return {
-        resumeMarkdown,
-        crafted,
-        judgment,
-        rounds,
-        stoppedReason: "threshold",
-        usedModels,
-      };
+    if (judgment.overall >= 90) return finish("s_rank");
+    if (!autoRefine || judgment.overall >= threshold) return finish("threshold");
+    if (round < maxRounds && previousOverall !== undefined && judgment.overall <= previousOverall) {
+      return finish("no_gain");
     }
 
     previousCrafted = crafted;
@@ -179,13 +188,5 @@ export async function craftResume(input: {
       : judgment.rewriteInstructions;
   }
 
-  const last = rounds[rounds.length - 1];
-  return {
-    resumeMarkdown: last.resumeMarkdown,
-    crafted: last.crafted,
-    judgment: last.judgment,
-    rounds,
-    stoppedReason: "max_rounds",
-    usedModels,
-  };
+  return finish("max_rounds");
 }

@@ -14,7 +14,9 @@ export type CraftResult = {
   crafted?: CraftedResumeDoc;
   judgment: Judgment;
   rounds: CraftRound[];
-  stoppedReason: "s_rank" | "threshold" | "max_rounds";
+  /** Round number the result was taken from (the highest score). Missing on older results: the last round. */
+  finalRound?: number;
+  stoppedReason: "s_rank" | "threshold" | "max_rounds" | "no_gain";
   /** User's hand-edited Markdown for the final round; cleared when the resume is re-crafted. */
   editedMarkdown?: string;
   usedModels: {

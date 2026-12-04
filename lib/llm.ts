@@ -6,9 +6,13 @@ export type ChatMessage = {
   content: string;
 };
 
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+
 export type LlmRequest = {
   messages: ChatMessage[];
   json?: boolean;
+  /** Sent only to models that accept it; others use their own default. */
+  reasoningEffort?: ReasoningEffort;
   runtime: LlmRuntime;
 };
 
@@ -63,6 +67,28 @@ export function usesMaxCompletionTokens(kind: LlmRuntime["kind"], modelId: strin
   return /(?:^|[/_.-])(o[1-9]|gpt-5|gpt-4\.1)/.test(id);
 }
 
+/** Reasoning models with an adjustable effort. Chat, pro, and early o1 variants reject the lower settings. */
+export function supportsReasoningEffort(modelId: string): boolean {
+  const id = modelId.toLowerCase();
+  if (/gpt-5[\w.]*-(chat|pro)|o1-(mini|preview)/.test(id)) return false;
+  return /(?:^|[/_.-])(o[1-9]|gpt-5)/.test(id);
+}
+
+type OpenAIUsage = {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number };
+  completion_tokens_details?: { reasoning_tokens?: number };
+};
+
+function logUsage(modelId: string, startedAt: number, effort?: string, usage?: OpenAIUsage) {
+  console.log(
+    `[llm] ${modelId} effort=${effort ?? "default"} ms=${Date.now() - startedAt}` +
+      ` in=${usage?.prompt_tokens ?? "?"} cached=${usage?.prompt_tokens_details?.cached_tokens ?? "?"}` +
+      ` out=${usage?.completion_tokens ?? "?"} reasoning=${usage?.completion_tokens_details?.reasoning_tokens ?? "?"}`,
+  );
+}
+
 async function chatOpenAICompatible(request: LlmRequest): Promise<string> {
   const { runtime } = request;
   const headers: Record<string, string> = {
@@ -75,6 +101,8 @@ async function chatOpenAICompatible(request: LlmRequest): Promise<string> {
   const limitKey = usesMaxCompletionTokens(runtime.kind, runtime.modelId)
     ? "max_completion_tokens"
     : "max_tokens";
+  const reasoningEffort = supportsReasoningEffort(runtime.modelId) ? request.reasoningEffort : undefined;
+  const startedAt = Date.now();
 
   const response = await fetch(`${normalizeOpenAiBase(runtime.baseUrl)}/chat/completions`, {
     method: "POST",
@@ -82,6 +110,7 @@ async function chatOpenAICompatible(request: LlmRequest): Promise<string> {
     body: JSON.stringify({
       model: runtime.modelId,
       [limitKey]: 10000,
+      reasoning_effort: reasoningEffort,
       response_format: request.json ? { type: "json_object" } : undefined,
       messages: request.messages,
     }),
@@ -94,7 +123,9 @@ async function chatOpenAICompatible(request: LlmRequest): Promise<string> {
 
   const data = await readResponseJson<{
     choices?: { message?: { content?: string } }[];
+    usage?: OpenAIUsage;
   }>(response, runtime.providerName);
+  logUsage(runtime.modelId, startedAt, reasoningEffort, data.usage);
   return data.choices?.[0]?.message?.content ?? "";
 }
 
