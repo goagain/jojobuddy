@@ -1,22 +1,16 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireUser } from "@/lib/require-user";
 import { enqueueWork, isWorkerOnline } from "@/lib/work-store";
-import { WORK_JOB_TYPES } from "@/lib/work-types";
+import { workInputSchema } from "@/lib/work-schema";
 
 export const dynamic = "force-dynamic";
-
-const schema = z.object({
-  type: z.enum(WORK_JOB_TYPES),
-  payload: z.unknown(),
-});
 
 export async function POST(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   try {
-    const body = schema.parse(await request.json());
-    const job = await enqueueWork({ userId: auth.user.id, ...body });
+    const body = workInputSchema.parse(await request.json());
+    const job = await enqueueWork({ ...body, userId: auth.user.id });
     const workerOnline = await isWorkerOnline();
     return NextResponse.json({
       job,

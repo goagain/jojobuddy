@@ -85,6 +85,24 @@ export type CraftPayload = {
   };
 };
 
+/** The payload each job type carries. Adding a job type without one is a compile error. */
+export type WorkPayloads = {
+  parse_url: ParseUrlPayload;
+  parse_resume: ParseResumePayload;
+  analyze_job: AnalyzeJobPayload;
+  craft: CraftPayload;
+  refresh_jobs: RefreshJobsPayload;
+  discover_board: DiscoverBoardPayload;
+  crawl_board: CrawlBoardPayload;
+  score_board: ScoreBoardPayload;
+  crawl_interview: CrawlInterviewPayload;
+};
+
+/** A job type paired with its own payload, so checking `type` narrows `payload`. */
+export type WorkInput = {
+  [T in WorkJobType]: { type: T; payload: WorkPayloads[T] };
+}[WorkJobType];
+
 export type PublicWorkJob = {
   id: string;
   type: WorkJobType;

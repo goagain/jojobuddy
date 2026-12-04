@@ -20,7 +20,7 @@ import {
 import { FIT_HIGHLIGHT_SCORE } from "@/lib/job-boards/fit";
 import { JOB_LEVELS, type JobLevel, type RoleFamily, type StoredBoardListing } from "@/lib/job-boards/types";
 import { waitForWorkJob } from "@/lib/wait-work";
-import type { PublicWorkJob } from "@/lib/work-types";
+import type { PublicWorkJob, WorkInput } from "@/lib/work-types";
 
 const STATUS_KEY: Record<JobBoard["status"], MessageKey> = {
   discovering: "boardsStatusDiscovering",
@@ -657,7 +657,7 @@ async function waitForParsedJob(
   const response = await fetch("/api/work", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type: "parse_url", payload: { url } }),
+    body: JSON.stringify({ type: "parse_url", payload: { url } } satisfies WorkInput),
   });
   const payload = await readResponseJson<{ job?: PublicWorkJob; error?: string }>(response, "Work API");
   if (!response.ok || !payload.job) throw new Error(payload.error ?? "Failed to enqueue");
