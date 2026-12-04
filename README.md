@@ -11,6 +11,7 @@ Personal AI resume workbench: **Star Platinum** tailors your master resume to a 
 - **Jobs** — Paste a JD or parse a posting URL; filter by title, company, location, and date; clean entries older than 30 days.
 - **Job URL parsing** — Site adapters for Apple, LinkedIn, and TikTok; Playwright fallback for heavy SPAs.
 - **LLM settings** — Separate generator and judge models; admins can share **global** models (personal mock is not seeded when globals exist).
+- **MCP server** — Let Claude Code and other AI clients import jobs and craft resumes ([setup](#mcp-server)).
 - **i18n** — English and 简体中文 in the UI.
 
 ## Stack
@@ -41,6 +42,28 @@ npm run dev                  # migrate, then web + worker — http://localhost:3
 ```bash
 npm test
 ```
+
+## MCP server
+
+JoJobuddy serves [MCP](https://modelcontextprotocol.io) over Streamable HTTP at `{AUTH_URL}/api/mcp`.
+
+1. Open **Settings → Connect AI clients** and create an access token. It is shown once, expires after a year, and can be revoked at any time.
+2. Add the server to your client. For Claude Code:
+
+```bash
+claude mcp add --transport http jojobuddy http://localhost:3000/api/mcp --header "Authorization: Bearer <token>"
+```
+
+| Tool | What it does |
+|------|--------------|
+| `list_profiles` | List master resume profiles |
+| `list_jobs` / `get_job` | Find and read saved jobs |
+| `get_crafted_resume` | Read the tailored resume, score, and keyword hits |
+| `import_job` | Save a job from a URL or pasted text (background task) |
+| `craft_resume` | Tailor a resume to a job (background task, uses model quota) |
+| `get_task_status` | Check a background task |
+
+A token only reaches its owner's data. There are no delete tools, and model API keys are never exposed. Use HTTPS for anything other than localhost. Clients that only support OAuth sign-in cannot connect yet.
 
 ## Docker
 

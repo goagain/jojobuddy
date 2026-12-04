@@ -1,5 +1,5 @@
 import { saveCraftedResume } from "./craft-store";
-import { getJob, getProfile } from "./entity-store";
+import { createJob, getJob, getProfile } from "./entity-store";
 import { fetchJobPage } from "./extract-url";
 import { pickParseRuntime, resolveRuntime } from "./llm-store";
 import { analyzeJobDescription } from "./parse-job";
@@ -10,7 +10,7 @@ import { structureResume } from "./parse-resume";
 import { uid } from "./resume-factory";
 import { crawlSavedInterview } from "./interview/run";
 import { crawlSavedBoard, discoverSavedBoard, scoreSavedBoard } from "./job-boards/run";
-import type { AnalyzeJobPayload, CraftPayload, CrawlBoardPayload, CrawlInterviewPayload, DiscoverBoardPayload, ParseResumePayload, ParseUrlPayload, RefreshJobsPayload, ScoreBoardPayload } from "./work-types";
+import type { AnalyzeJobPayload, CraftPayload, CrawlBoardPayload, CrawlInterviewPayload, DiscoverBoardPayload, ImportJobPayload, ParseResumePayload, ParseUrlPayload, RefreshJobsPayload, ScoreBoardPayload } from "./work-types";
 import { workPriority } from "./work-types";
 import type { WorkJobDoc } from "./work-store";
 import { hasHigherPriorityQueued, releaseForHigherPriority, updateWorkProgress } from "./work-store";
@@ -23,33 +23,16 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   if (!job.userId) throw new Error("Work job is missing userId");
 
   if (job.type === "parse_url") {
-    const payload = job.payload as ParseUrlPayload;
-    await updateWorkProgress(id, { step: "Fetching job page", percent: 20 });
-    const page = await fetchJobPage(payload.url);
-    await updateWorkProgress(id, { step: "Analyzing requirements and keywords", percent: 55 });
-    const runtime = await pickParseRuntime(job.userId);
-    const insights = await analyzeJobDescription(page.text, runtime, { sourceUrl: page.url });
-    await updateWorkProgress(id, { step: "Cleaning job text", percent: 90 });
-    const fields = resolveJobFields(insights, {
-      title: page.title,
-      company: page.company,
-      location: page.location,
-      postedAt: page.postedAt,
-      sourceUrl: page.url,
-    });
-    return {
-      title: fields.title,
-      company: fields.company,
-      location: fields.location,
-      jobNumber: fields.jobNumber,
-      postedAt: fields.postedAt,
-      sourceKind: "url",
-      sourceUrl: page.url,
-      sourceText: page.text,
-      parsedText: page.text,
-      requirements: fields.requirements,
-      keywords: fields.keywords,
-    };
+    return parseJobUrl(id, job.userId, (job.payload as ParseUrlPayload).url);
+  }
+
+  if (job.type === "import_job") {
+    const payload = job.payload as ImportJobPayload;
+    const fields = payload.url
+      ? await parseJobUrl(id, job.userId, payload.url)
+      : await parseJobText(id, job.userId, payload.text ?? "");
+    const saved = await createJob(job.userId, fields);
+    return { id: saved.id, title: saved.title, company: saved.company, location: saved.location };
   }
 
   if (job.type === "analyze_job") {
@@ -180,6 +163,55 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
   }
 
   throw new Error(`Unknown work type: ${job.type}`);
+}
+
+async function parseJobUrl(workId: string, userId: string, url: string) {
+  await updateWorkProgress(workId, { step: "Fetching job page", percent: 20 });
+  const page = await fetchJobPage(url);
+  await updateWorkProgress(workId, { step: "Analyzing requirements and keywords", percent: 55 });
+  const runtime = await pickParseRuntime(userId);
+  const insights = await analyzeJobDescription(page.text, runtime, { sourceUrl: page.url });
+  await updateWorkProgress(workId, { step: "Cleaning job text", percent: 90 });
+  const fields = resolveJobFields(insights, {
+    title: page.title,
+    company: page.company,
+    location: page.location,
+    postedAt: page.postedAt,
+    sourceUrl: page.url,
+  });
+  return {
+    title: fields.title,
+    company: fields.company,
+    location: fields.location,
+    jobNumber: fields.jobNumber,
+    postedAt: fields.postedAt,
+    sourceKind: "url" as const,
+    sourceUrl: page.url,
+    sourceText: page.text,
+    parsedText: page.text,
+    requirements: fields.requirements,
+    keywords: fields.keywords,
+  };
+}
+
+async function parseJobText(workId: string, userId: string, raw: string) {
+  const text = raw.trim();
+  if (text.length < 40) throw new Error("Job description text is too short");
+  await updateWorkProgress(workId, { step: "Analyzing requirements and keywords", percent: 30 });
+  const runtime = await pickParseRuntime(userId);
+  const fields = resolveJobFields(await analyzeJobDescription(text, runtime));
+  return {
+    title: fields.title,
+    company: fields.company,
+    location: fields.location,
+    jobNumber: fields.jobNumber,
+    postedAt: fields.postedAt,
+    sourceKind: "paste" as const,
+    sourceText: text,
+    parsedText: text,
+    requirements: fields.requirements,
+    keywords: fields.keywords,
+  };
 }
 
 function boardPriorityControl(job: WorkJobDoc, id: string) {

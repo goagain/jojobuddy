@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AccessTokens } from "@/components/AccessTokens";
 import { AppHeader } from "@/components/AppHeader";
 import { useI18n } from "@/components/LocaleProvider";
 import { formatHealthHint } from "@/lib/i18n";
@@ -321,6 +322,8 @@ export default function SettingsPage() {
           </div>
         </section>
       ) : null}
+
+      <AccessTokens />
 
       <main className="grid gap-4 xl:grid-cols-[minmax(320px,0.9fr)_minmax(420px,1.1fr)]">
         <section className="space-y-3">

@@ -9,6 +9,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // MCP clients have no cookie; the route checks their access token itself.
+  if (pathname === "/api/mcp") return NextResponse.next();
+
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (token) return NextResponse.next();
 
