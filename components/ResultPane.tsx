@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import type { CraftResult } from "@/lib/types";
+import type { CraftPartial, CraftResult } from "@/lib/types";
 import { useI18n } from "@/components/LocaleProvider";
 import { OpenInterviewButton } from "@/components/OpenInterviewButton";
 import { ScoreRadar } from "./ScoreRadar";
@@ -47,6 +47,7 @@ function ResumeMarkdown({ markdown }: { markdown: string }) {
 
 export function ResultPane({
   result,
+  live,
   busy,
   progress,
   boundContext,
@@ -54,6 +55,8 @@ export function ResultPane({
   onSaveEdit,
 }: {
   result: CraftResult | null;
+  /** Rounds of the craft now running. Shown instead of the saved result. */
+  live?: CraftPartial;
   busy: boolean;
   progress?: string;
   boundContext?: BoundContext;
@@ -69,18 +72,19 @@ export function ResultPane({
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const rounds = result?.rounds ?? [];
+  const shown = live ?? result;
+  const rounds: CraftPartial["rounds"] = shown?.rounds ?? [];
   const hasMultipleRounds = rounds.length > 1;
-  const foundFinal = rounds.findIndex((round) => round.round === result?.finalRound);
+  const foundFinal = rounds.findIndex((round) => !live && round.round === result?.finalRound);
   const finalRoundIndex = foundFinal >= 0 ? foundFinal : Math.max(0, rounds.length - 1);
   const safeRoundIndex = hasMultipleRounds ? Math.min(roundIndex, rounds.length - 1) : 0;
   const isFinalRound = !hasMultipleRounds || safeRoundIndex === finalRoundIndex;
   const activeRound = rounds[safeRoundIndex];
   const generatedMarkdown = activeRound?.resumeMarkdown ?? result?.resumeMarkdown ?? "";
-  const editedMarkdown = isFinalRound ? result?.editedMarkdown : undefined;
+  const editedMarkdown = isFinalRound && !live ? result?.editedMarkdown : undefined;
   const displayedMarkdown = editedMarkdown ?? generatedMarkdown;
   const canEdit = Boolean(result && onSaveEdit && isFinalRound && !busy);
-  const judgment = activeRound?.judgment ?? result?.judgment;
+  const judgment = live ? activeRound?.judgment : (activeRound?.judgment ?? result?.judgment);
   const referral = (activeRound?.crafted?.referral ?? result?.crafted?.referral ?? "").trim();
   const [referralCopied, setReferralCopied] = useState(false);
 
@@ -136,7 +140,7 @@ export function ResultPane({
 
   useEffect(() => {
     setRoundIndex(finalRoundIndex);
-  }, [result?.resumeMarkdown, result?.rounds.length, finalRoundIndex]);
+  }, [result?.resumeMarkdown, rounds.length, finalRoundIndex]);
 
   const dimensions = [
     ["keywordHit", t("dimKeyword"), "30%"],
@@ -220,9 +224,9 @@ export function ResultPane({
                 </div>
               ) : null}
             </div>
-            {result?.usedModels ? (
+            {shown?.usedModels ? (
               <p className="text-[11px] font-bold text-black/60">
-                {result.usedModels.generator.providerName} / {result.usedModels.generator.label}
+                {shown.usedModels.generator.providerName} / {shown.usedModels.generator.label}
               </p>
             ) : null}
             {boundContext?.jobCompany ? (
@@ -230,7 +234,7 @@ export function ResultPane({
                 <OpenInterviewButton company={boundContext.jobCompany} />
               </div>
             ) : null}
-            {result && boundContext ? (
+            {shown && boundContext ? (
               <p className="mt-1 text-[11px] font-bold text-black/60">
                 {t("boundLabelPrefix")}
                 <Link
@@ -279,7 +283,7 @@ export function ResultPane({
                 {t("editCancel")}
               </button>
             </div>
-          ) : result ? (
+          ) : shown ? (
             <div className="flex flex-wrap gap-2">
               {canEdit ? (
                 <button
@@ -307,14 +311,14 @@ export function ResultPane({
             </div>
           ) : null}
         </header>
-        {result && hasMultipleRounds ? (
+        {live || hasMultipleRounds ? (
           <div className="no-print mb-4 flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-black uppercase tracking-widest text-black/50">
               {t("roundIterations")}
             </span>
             {rounds.map((round, index) => {
               const isActive = index === safeRoundIndex;
-              const isFinal = index === finalRoundIndex;
+              const isFinal = !live && index === finalRoundIndex;
               const label = isFinal
                 ? t("roundTabFinal", { n: round.round })
                 : t("roundTab", { n: round.round });
@@ -329,11 +333,14 @@ export function ResultPane({
                 >
                   {label}
                   <span className="ml-1 opacity-80">
-                    {round.judgment.rank} {round.judgment.overall}
+                    {round.judgment ? `${round.judgment.rank} ${round.judgment.overall}` : t("roundScoring")}
                   </span>
                 </button>
               );
             })}
+            {live && progress ? (
+              <span className="animate-pulse text-[11px] font-bold text-[#6b3cff]">{progress}</span>
+            ) : null}
           </div>
         ) : null}
         {result && editedMarkdown && !editing ? (
@@ -391,7 +398,7 @@ export function ResultPane({
               </div>
             ))}
           </div>
-        ) : result ? (
+        ) : shown ? (
           <div className="resume-sheet print-resume">
             <ResumeMarkdown markdown={displayedMarkdown} />
           </div>
@@ -423,9 +430,9 @@ export function ResultPane({
       <article className="menace no-print min-h-[280px] overflow-auto border-2 border-[#d8c49a] bg-[#f3e6c8] p-5 text-[#3a2a16] shadow-[6px_6px_0_rgba(45,41,64,0.12)]">
         <p className="display text-[11px] tracking-[0.35em] text-[#7a3b16]">HEAVEN&apos;S DOOR</p>
         <h2 className="mb-1 text-xl font-black">{t("heavensTitle")}</h2>
-        {result?.usedModels ? (
+        {shown?.usedModels ? (
           <p className="mb-3 text-[11px] font-bold text-black/60">
-            {result.usedModels.judge.providerName} / {result.usedModels.judge.label}
+            {shown.usedModels.judge.providerName} / {shown.usedModels.judge.label}
           </p>
         ) : (
           <div className="mb-3" />
@@ -509,7 +516,7 @@ export function ResultPane({
                   </span>
                 ))}
               </div>
-              {result ? (
+              {result && !live ? (
                 <p className="text-[11px] font-bold opacity-70">
                   {t("roundsMeta", { rounds: result.rounds.length, reason: stoppedReason })}
                 </p>

@@ -9,6 +9,12 @@ export type CraftRound = {
   judgment: Judgment;
 };
 
+/** Rounds so far of a craft that is still running. The newest one has no judgment until it is scored. */
+export type CraftPartial = {
+  rounds: (Omit<CraftRound, "judgment"> & { judgment?: Judgment })[];
+  usedModels: CraftResult["usedModels"];
+};
+
 export type CraftResult = {
   resumeMarkdown: string;
   crafted?: CraftedResumeDoc;

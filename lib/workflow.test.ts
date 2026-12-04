@@ -97,6 +97,21 @@ describe("craftResume rounds", () => {
     expect(result.stoppedReason).toBe("threshold");
   });
 
+  it("reports each draft before it is scored, and its score before the next draft", async () => {
+    stubScores([70, 75]);
+    const seen: (number | null)[][] = [];
+    await craftResume({
+      masterResume: SAMPLE_MASTER_RESUME,
+      jobDescription: "Engineer",
+      generator: runtime,
+      judge: runtime,
+      onPartial: ({ rounds }) => {
+        seen.push(rounds.map((item) => item.judgment?.overall ?? null));
+      },
+    });
+    expect(seen).toEqual([[null], [70], [70, null]]);
+  });
+
   it("writes and judges with low reasoning effort", async () => {
     stubScores([86]);
     await craft();

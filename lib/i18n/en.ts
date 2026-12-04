@@ -115,6 +115,7 @@ export const en = {
   reasonS: "Golden Experience",
   reasonThreshold: "Hit threshold",
   reasonMax: "Hit round limit",
+  roundScoring: "scoring…",
   reasonNoGain: "Rewrite stopped helping",
   heavensEmpty: "Heaven's Door has not opened this book yet. Scores appear after crafting.",
   heavensEmptyBusy: "Heaven's Door is reading this draft. Scores appear after each round.",
