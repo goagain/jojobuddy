@@ -7,6 +7,7 @@ import {
   resolveJobFields,
 } from "./job-fields";
 import { structureResume } from "./parse-resume";
+import { isConsentBoilerplate } from "./playwright-page";
 import { uid } from "./resume-factory";
 import { crawlSavedInterview } from "./interview/run";
 import { crawlSavedBoard, discoverSavedBoard, scoreSavedBoard } from "./job-boards/run";
@@ -135,6 +136,12 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
     ]);
     if (!profile) throw new Error("Profile not found");
     if (!jobDesc) throw new Error("Job not found");
+    if (
+      isConsentBoilerplate(jobDesc.parsedText) ||
+      (generator.kind !== "mock" && !jobDesc.requirements?.length && !jobDesc.keywords?.length)
+    ) {
+      throw new Error("This job has no usable description. Import it again by pasting the JD text.");
+    }
     const result = await craftResume({
       masterResume: profile.resume,
       jobDescription: jobDesc.parsedText,

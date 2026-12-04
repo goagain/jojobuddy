@@ -5,7 +5,7 @@ import * as cheerio from "cheerio";
 import { fetchViaJobAdapters } from "./job-adapters";
 import { cleanText, htmlToText, pickJobTextFromHtml } from "./job-adapters/text";
 import { normalizePostedAt } from "./parse-posted-at";
-import { renderJobPageWithPlaywright } from "./playwright-page";
+import { isConsentBoilerplate, renderJobPageWithPlaywright } from "./playwright-page";
 
 const BLOCKED_HOSTS = new Set(["localhost", "metadata.google.internal"]);
 const PUBLIC_DNS_SERVERS = ["1.1.1.1", "8.8.8.8"];
@@ -240,6 +240,10 @@ function extractJsonLdJob($: cheerio.CheerioAPI): {
   };
 }
 
+/** Worded so that refresh skips the job; "almost no readable text" would make it delete the job. */
+export const CONSENT_PAGE_ERROR =
+  "The page only returned a cookie or privacy notice, not the job description. Paste the JD text instead.";
+
 async function fetchJobPageViaPlaywright(
   url: URL,
   companyFallback = "",
@@ -254,6 +258,7 @@ async function fetchJobPageViaPlaywright(
 } | null> {
   const playwrightPage = await renderJobPageWithPlaywright(url.toString());
   if (!playwrightPage || playwrightPage.text.length < 40) return null;
+  if (isConsentBoilerplate(playwrightPage.text)) throw new Error(CONSENT_PAGE_ERROR);
   return {
     url: url.toString(),
     title: playwrightPage.title,
@@ -308,11 +313,13 @@ export async function fetchJobPage(rawUrl: string): Promise<{
   );
 
   const companyFallback = $('meta[property="og:site_name"]').attr("content")?.trim() || "";
+  let renderedConsentOnly = false;
   try {
     const playwrightPage = await fetchJobPageViaPlaywright(url, companyFallback, metaPostedAt);
     if (playwrightPage) return playwrightPage;
-  } catch {
+  } catch (error) {
     // Fall back to static extraction if Playwright fails
+    renderedConsentOnly = error instanceof Error && error.message === CONSENT_PAGE_ERROR;
   }
 
   $("script, style, noscript, svg, nav, footer, header, iframe, form").remove();
@@ -328,6 +335,9 @@ export async function fetchJobPage(rawUrl: string): Promise<{
 
   const text = pickJobTextFromHtml($);
 
+  if (isConsentBoilerplate(text) || (renderedConsentOnly && text.length < 40)) {
+    throw new Error(CONSENT_PAGE_ERROR);
+  }
   if (text.length < 40) {
     throw new Error(
       "Almost no readable text on the page. Some ATS sites hide JD text in front-end JSON. Paste the JD or try a URL that shows the body.",
