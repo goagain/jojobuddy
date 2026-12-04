@@ -29,10 +29,13 @@ function score(result: CraftResult) {
   return { overall: result.judgment.overall, rank: result.judgment.rank };
 }
 
-/** Match a model by name; without one, use the first real (non-demo) model. */
+/** Match a model by name; without one, use the first real model. The demo returns a fixed sample resume. */
 export function pickModel(models: PublicModel[], name?: string): PublicModel {
-  if (models.length === 0) throw new Error("No models available. The user must import one in JoJobuddy Settings.");
-  if (!name) return models.find((item) => item.kind !== "mock") ?? models[0];
+  if (!name) {
+    const real = models.find((item) => item.kind !== "mock");
+    if (!real) throw new Error("No models available. The user must import one in JoJobuddy Settings.");
+    return real;
+  }
   const wanted = name.trim().toLowerCase();
   const found = models.find((item) => [item.label, item.modelId].some((value) => value.toLowerCase() === wanted));
   if (!found) {
@@ -145,26 +148,37 @@ export function createJojoMcpServer(userId: string): McpServer {
     "craft_resume",
     {
       description:
-        "Tailor a master resume to a job and score it. Takes several model calls, so it costs the user's model quota and replaces the previous tailored resume for the same profile and job, including manual edits. Returns a taskId; poll get_task_status.",
+        "Tailor a master resume to a job and score it. Takes several model calls, so it costs the user's model quota and replaces the previous tailored resume for the same profile and job. Returns a taskId; poll get_task_status.",
       inputSchema: z.object({
         profileId: id("Profile id from list_profiles"),
         jobId: id("Job id from list_jobs"),
         generatorModel: z.string().optional().describe("Name of the writing model. Omit to use the default."),
         judgeModel: z.string().optional().describe("Name of the scoring model. Omit to use the default."),
+        overwriteEdits: z
+          .boolean()
+          .default(false)
+          .describe("Set to true only after the user agrees to lose their manual edits to the current resume"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    async ({ profileId, jobId, generatorModel, judgeModel }) => {
-      const [profile, job, models, active] = await Promise.all([
+    async ({ profileId, jobId, generatorModel, judgeModel, overwriteEdits }) => {
+      const [profile, job, models, active, existing] = await Promise.all([
         getProfile(profileId, userId),
         getJob(jobId, userId),
         listModels(userId),
         listActiveCraftJobs(userId),
+        getCraftedResume(userId, profileId, jobId),
       ]);
       if (!profile) throw new Error("Profile not found");
       if (!job) throw new Error("Job not found");
       const running = active.find((item) => item.profileId === profileId && item.jobId === jobId);
       if (running) return json({ taskId: running.id, status: running.status, alreadyRunning: true });
+
+      if (existing?.result.editedMarkdown && !overwriteEdits) {
+        throw new Error(
+          "The user edited this resume by hand and crafting again would discard those edits. Ask them first, then retry with overwriteEdits: true.",
+        );
+      }
 
       const generator = pickModel(models, generatorModel);
       const judge = pickModel(models, judgeModel);

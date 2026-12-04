@@ -145,6 +145,16 @@ describe("/api/mcp", () => {
     expect(data.taskId).toBe(TASK);
   });
 
+  it("keeps manual edits unless the caller confirms", async () => {
+    mocks.getCraftedResume.mockResolvedValue({ result: { editedMarkdown: "# mine" } });
+    const refused = await call("craft_resume", { profileId: PROFILE, jobId: JOB });
+    expect(refused.text).toContain("overwriteEdits");
+    expect(mocks.enqueueWork).not.toHaveBeenCalled();
+
+    await call("craft_resume", { profileId: PROFILE, jobId: JOB, overwriteEdits: true });
+    expect(mocks.enqueueWork).toHaveBeenCalledOnce();
+  });
+
   it("returns the running craft instead of paying for a second one", async () => {
     mocks.listActiveCraftJobs.mockResolvedValue([{ id: TASK, status: "running", profileId: PROFILE, jobId: JOB }]);
     const { data } = await call("craft_resume", { profileId: PROFILE, jobId: JOB });
@@ -185,6 +195,7 @@ describe("pickModel", () => {
     const models = [model("demo", "mock"), model("claude", "anthropic")];
     expect(pickModel(models, "CLAUDE-ID").id).toBe("claude");
     expect(() => pickModel(models, "gpt")).toThrow("Available: demo, claude");
-    expect(() => pickModel([])).toThrow("No models available");
+    expect(pickModel(models, "demo").id).toBe("demo");
+    expect(() => pickModel([model("demo", "mock")])).toThrow("No models available");
   });
 });
