@@ -109,6 +109,38 @@ export const masterResumeSchema = z.object({
 });
 
 export type MasterResume = z.infer<typeof masterResumeSchema>;
+
+const { shape } = masterResumeSchema;
+const identityShape = shape.identity.shape;
+
+/**
+ * Sections to change. Defaults are removed on purpose: zod applies them even inside optional(),
+ * so an omitted section would otherwise arrive as [] and wipe the saved one.
+ */
+export const masterResumePatchSchema = z.strictObject({
+  identity: z
+    .strictObject({
+      ...identityShape,
+      name: identityShape.name.unwrap().optional(),
+      email: identityShape.email.unwrap().optional(),
+      links: identityShape.links.unwrap().optional(),
+    })
+    .optional(),
+  skills: shape.skills.unwrap().optional(),
+  experiences: shape.experiences.unwrap().optional(),
+  projects: shape.projects.unwrap().optional(),
+  education: shape.education.unwrap().optional(),
+  certifications: shape.certifications.unwrap().optional(),
+  languages: shape.languages.unwrap().optional(),
+  softSkills: shape.softSkills.unwrap().optional(),
+});
+
+export type MasterResumePatch = z.infer<typeof masterResumePatchSchema>;
+
+/** Identity fields merge one by one; every other section in the patch replaces the saved one. */
+export function applyResumePatch(resume: MasterResume, patch: MasterResumePatch): MasterResume {
+  return masterResumeSchema.parse({ ...resume, ...patch, identity: { ...resume.identity, ...patch.identity } });
+}
 export type Experience = z.infer<typeof experienceSchema>;
 export type StarBullet = z.infer<typeof starBulletSchema>;
 export type ImpactMetric = z.infer<typeof impactMetricSchema>;
