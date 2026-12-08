@@ -137,8 +137,43 @@ async function chatOpenAICompatible(request: LlmRequest): Promise<string> {
   return data.choices?.[0]?.message?.content ?? "";
 }
 
+/**
+ * Claude models that take `output_config.effort`. Sonnet 4.5, Haiku 4.5 and older reject it.
+ * Fable, Mythos, Opus 5.5 and Haiku 5.5 run thinking at all times, so effort is their only depth control.
+ */
+export function supportsAnthropicEffort(modelId: string): boolean {
+  const id = modelId.toLowerCase();
+  if (/fable|mythos/.test(id)) return true;
+  // Versions are 1-2 digits; an 8-digit date is a snapshot suffix (claude-3-7-sonnet-20250219).
+  const match = id.match(/(opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/);
+  if (!match) return false;
+  const major = Number(match[2]);
+  const minor = match[3] ? Number(match[3]) : 0;
+  if (major >= 5) return true;
+  if (major < 4) return false;
+  if (match[1] === "opus") return minor >= 5;
+  if (match[1] === "sonnet") return minor >= 6;
+  return false;
+}
+
+/** Claude has no "minimal" level; low is its lightest. */
+function anthropicEffort(effort: ReasoningEffort): "low" | "medium" | "high" {
+  return effort === "minimal" ? "low" : effort;
+}
+
+type AnthropicUsage = {
+  input_tokens?: number;
+  cache_read_input_tokens?: number;
+  output_tokens?: number;
+};
+
 async function chatAnthropic(request: LlmRequest): Promise<string> {
   const { runtime } = request;
+  const effort =
+    request.reasoningEffort && supportsAnthropicEffort(runtime.modelId)
+      ? anthropicEffort(request.reasoningEffort)
+      : undefined;
+  const startedAt = Date.now();
   const system = request.messages
     .filter((message) => message.role === "system")
     .map((message) => message.content)
@@ -160,6 +195,7 @@ async function chatAnthropic(request: LlmRequest): Promise<string> {
     body: JSON.stringify({
       model: runtime.modelId,
       max_tokens: 10000,
+      output_config: effort ? { effort } : undefined,
       system,
       messages,
     }),
@@ -172,7 +208,14 @@ async function chatAnthropic(request: LlmRequest): Promise<string> {
 
   const data = await readResponseJson<{
     content?: { type: string; text?: string }[];
+    stop_reason?: string;
+    usage?: AnthropicUsage;
   }>(response, runtime.providerName);
+  console.log(
+    `[llm] ${runtime.modelId} effort=${effort ?? "default"} ms=${Date.now() - startedAt}` +
+      ` in=${data.usage?.input_tokens ?? "?"} cached=${data.usage?.cache_read_input_tokens ?? "?"}` +
+      ` out=${data.usage?.output_tokens ?? "?"} stop=${data.stop_reason ?? "?"}`,
+  );
   return data.content?.find((part) => part.type === "text")?.text ?? "";
 }
 
