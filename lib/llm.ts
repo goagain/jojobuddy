@@ -28,11 +28,19 @@ export function normalizeOpenAiBase(url: string) {
   return base;
 }
 
-export function anthropicMessagesUrl(url: string) {
+function anthropicBase(url: string) {
   let base = trimSlash(url);
-  base = base.replace(/\/v1\/messages\/?$/i, "");
+  base = base.replace(/\/v1\/(messages|models)\/?$/i, "");
   base = base.replace(/\/v1\/?$/i, "");
-  return `${base}/v1/messages`;
+  return base;
+}
+
+export function anthropicMessagesUrl(url: string) {
+  return `${anthropicBase(url)}/v1/messages`;
+}
+
+export function anthropicModelsUrl(url: string) {
+  return `${anthropicBase(url)}/v1/models`;
 }
 
 async function chatOllama(request: LlmRequest): Promise<string> {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chat, extractJsonObject, normalizeOpenAiBase, supportsReasoningEffort, usesMaxCompletionTokens } from "@/lib/llm";
+import { anthropicMessagesUrl, anthropicModelsUrl, chat, extractJsonObject, normalizeOpenAiBase, supportsReasoningEffort, usesMaxCompletionTokens } from "@/lib/llm";
 import type { LlmRuntime } from "@/lib/llm-types";
 
 function runtime(partial: Partial<LlmRuntime> & Pick<LlmRuntime, "kind" | "modelId">): LlmRuntime {
@@ -169,5 +169,20 @@ describe("extractJsonObject", () => {
 
   it("throws when no object is present", () => {
     expect(() => extractJsonObject("no json here")).toThrow(/parseable JSON/);
+  });
+});
+
+describe("anthropic urls", () => {
+  it("builds models and messages urls from any base form", () => {
+    for (const base of [
+      "https://api.anthropic.com",
+      "https://api.anthropic.com/",
+      "https://api.anthropic.com/v1",
+      "https://api.anthropic.com/v1/messages",
+      "https://api.anthropic.com/v1/models",
+    ]) {
+      expect(anthropicModelsUrl(base)).toBe("https://api.anthropic.com/v1/models");
+      expect(anthropicMessagesUrl(base)).toBe("https://api.anthropic.com/v1/messages");
+    }
   });
 });
