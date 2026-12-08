@@ -2,6 +2,7 @@ import { ObjectId, type Collection, type Filter } from "mongodb";
 import { runOnce } from "./run-once";
 import { getDb } from "./db";
 import { readResponseJson } from "./http-json";
+import { anthropicModelsUrl } from "./llm";
 import {
   PROVIDER_KIND_META,
   type CatalogModel,
@@ -34,17 +35,34 @@ export type ModelDoc = {
   createdAt: Date;
 };
 
-const ANTHROPIC_CATALOG = [
-  "claude-opus-4-1",
-  "claude-opus-4-20250514",
-  "claude-sonnet-4-5",
-  "claude-sonnet-4-20250514",
-  "claude-haiku-4-5",
-  "claude-3-7-sonnet-latest",
-  "claude-3-5-sonnet-latest",
-  "claude-3-5-haiku-latest",
-  "claude-3-opus-latest",
-];
+// Anthropic's /v1/models returns newest first; page until has_more is false.
+async function fetchAnthropicModels(provider: ProviderDoc): Promise<string[]> {
+  if (!provider.apiKey) throw new Error(`${provider.name} has no API key`);
+  const ids: string[] = [];
+  let afterId: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const url = new URL(anthropicModelsUrl(provider.baseUrl));
+    url.searchParams.set("limit", "1000");
+    if (afterId) url.searchParams.set("after_id", afterId);
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: { "x-api-key": provider.apiKey, "anthropic-version": "2023-06-01" },
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Failed to fetch Claude models (${response.status}): ${detail.slice(0, 240)}`);
+    }
+    const data = await readResponseJson<{
+      data?: { id?: string }[];
+      has_more?: boolean;
+      last_id?: string | null;
+    }>(response, provider.name);
+    ids.push(...(data.data?.map((item) => item.id ?? "") ?? []));
+    if (!data.has_more || !data.last_id) break;
+    afterId = data.last_id;
+  }
+  return ids;
+}
 
 export function docScope(doc: { scope?: LlmScope }): LlmScope {
   return doc.scope === "global" ? "global" : "personal";
@@ -474,7 +492,7 @@ export async function fetchCatalog(
   }
 
   if (provider.kind === "anthropic") {
-    return toCatalog(ANTHROPIC_CATALOG);
+    return toCatalog(await fetchAnthropicModels(provider));
   }
 
   if (provider.kind === "ollama") {
