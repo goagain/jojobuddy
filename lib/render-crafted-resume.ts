@@ -3,6 +3,7 @@ import { craftedResumeSchema } from "./crafted-schema";
 import { relocateHeaderLocation } from "./job-location";
 import { resumeDateValue } from "./resume-factory";
 import type { Experience, MasterResume } from "./schema";
+import { dropUnsupportedSkills } from "./skill-check";
 
 const LABELS = {
   en: {
@@ -298,7 +299,9 @@ export function parseAndNormalizeCrafted(
 ): CraftedResumeDoc {
   const crafted = sortCraftedResumeDoc(craftedResumeSchema.parse(raw));
   if (!masterResume) return applyRelocateHeader(crafted, undefined, jobLocation);
-  const withExperiences = ensureMasterExperiences(crafted, masterResume);
+  const { crafted: withSkills, dropped } = dropUnsupportedSkills(crafted, masterResume);
+  if (dropped.length) console.log(`[craft] dropped skills not in the Master Resume: ${dropped.join(", ")}`);
+  const withExperiences = ensureMasterExperiences(withSkills, masterResume);
   const withAuthorization = applyWorkAuthorization(withExperiences, masterResume.identity.workAuthorization);
   return applyRelocateHeader(withAuthorization, masterResume.identity.location, jobLocation);
 }
