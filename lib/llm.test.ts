@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { anthropicMessagesUrl, anthropicModelsUrl, chat, extractJsonObject, normalizeOpenAiBase, supportsReasoningEffort, usesMaxCompletionTokens } from "@/lib/llm";
+import { anthropicMessagesUrl, anthropicModelsUrl, chat, extractJsonObject, normalizeOpenAiBase, supportsAnthropicEffort, supportsReasoningEffort, usesMaxCompletionTokens } from "@/lib/llm";
 import type { LlmRuntime } from "@/lib/llm-types";
 
 function runtime(partial: Partial<LlmRuntime> & Pick<LlmRuntime, "kind" | "modelId">): LlmRuntime {
@@ -43,6 +43,67 @@ describe("supportsReasoningEffort", () => {
     for (const id of ["gpt-4o", "gpt-4.1", "deepseek-chat", "gpt-5-chat-latest", "gpt-5-pro", "o1-mini"]) {
       expect(supportsReasoningEffort(id), id).toBe(false);
     }
+  });
+});
+
+describe("supportsAnthropicEffort", () => {
+  it("accepts Claude models that take output_config.effort", () => {
+    for (const id of [
+      "claude-fable-5-2",
+      "claude-mythos-5-2",
+      "claude-opus-5-5",
+      "claude-opus-5",
+      "claude-opus-4-8",
+      "claude-opus-4-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-4-6",
+      "claude-haiku-5-5",
+      "anthropic.claude-opus-5-5",
+    ]) {
+      expect(supportsAnthropicEffort(id), id).toBe(true);
+    }
+    for (const id of [
+      "claude-sonnet-4-5",
+      "claude-sonnet-4-5-20250929",
+      "claude-haiku-4-5",
+      "claude-opus-4-1",
+      "claude-opus-4-20250514",
+      "claude-3-7-sonnet-20250219",
+      "some-other-model",
+    ]) {
+      expect(supportsAnthropicEffort(id), id).toBe(false);
+    }
+  });
+});
+
+describe("chat Anthropic body", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function bodyFor(modelId: string, reasoningEffort?: "minimal" | "low" | "high") {
+    const payload = JSON.stringify({ content: [{ type: "text", text: "{}" }], stop_reason: "end_turn" });
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        ({ ok: true, status: 200, json: async () => JSON.parse(payload), text: async () => payload }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await chat({
+      runtime: runtime({ kind: "anthropic", modelId, baseUrl: "https://api.anthropic.com" }),
+      reasoningEffort,
+      messages: [{ role: "user", content: "hi" }],
+    });
+    return JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+  }
+
+  it("sends effort in output_config only when asked and supported", async () => {
+    expect((await bodyFor("claude-fable-5-2", "low")).output_config).toEqual({ effort: "low" });
+    expect((await bodyFor("claude-opus-5-5", "high")).output_config).toEqual({ effort: "high" });
+    expect((await bodyFor("claude-fable-5-2", "minimal")).output_config).toEqual({ effort: "low" });
+    expect((await bodyFor("claude-fable-5-2")).output_config).toBeUndefined();
+    expect((await bodyFor("claude-haiku-4-5", "low")).output_config).toBeUndefined();
   });
 });
 

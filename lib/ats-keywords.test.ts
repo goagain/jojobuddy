@@ -80,7 +80,8 @@ describe("craftResume keywords", () => {
 
     const runtime = { kind: "mock" } as LlmRuntime;
     const result = await craftResume({
-      masterResume: { ...emptyResume(), experiences: [] },
+      // Crafted skills must be backed by the Master Resume, or they are dropped.
+      masterResume: { ...emptyResume(), experiences: [], skills: [{ category: "Data", items: ["PostgreSQL", "on-call"] }] },
       jobDescription: "We use PostgreSQL.",
       jobKeywords: ["postgresql"],
       generator: runtime,
