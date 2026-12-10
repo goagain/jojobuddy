@@ -56,9 +56,17 @@ export function NotificationsBell() {
   }
 
   return (
-    <div className="relative">
-      <button type="button" className="btn relative" onClick={() => void toggle()} aria-expanded={open}>
-        {t("notifications")}
+    <div className="relative max-md:static">
+      <button
+        type="button"
+        className="btn relative inline-flex items-center justify-center max-md:px-2.5"
+        onClick={() => void toggle()}
+        aria-expanded={open}
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5 md:hidden" aria-hidden="true" fill="currentColor">
+          <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" />
+        </svg>
+        <span className="max-md:sr-only">{t("notifications")}</span>
         {unread > 0 ? (
           <span className="ml-1 inline-flex min-w-5 items-center justify-center border-2 border-[#2d2940] bg-[#e2c56a] px-1 text-[10px] text-[#2d2940]">
             {unread}
@@ -66,7 +74,7 @@ export function NotificationsBell() {
         ) : null}
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-80 border-2 border-[#2d2940] bg-white p-3 shadow-[4px_4px_0_#e2c56a]">
+        <div className="absolute right-0 z-20 mt-2 w-80 border-2 border-[#2d2940] max-md:inset-x-0 max-md:w-auto bg-white p-3 shadow-[4px_4px_0_#e2c56a]">
           <p className="mb-2 text-xs font-black tracking-widest kicker-gold">{t("notifications")}</p>
           {items.length === 0 ? (
             <p className="text-sm muted">{t("notificationsEmpty")}</p>

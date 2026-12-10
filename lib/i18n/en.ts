@@ -11,6 +11,7 @@ export const en = {
   navSponsor: "Sponsor",
   logout: "Log out",
   language: "Language",
+  menu: "Menu",
   langEn: "English",
   langZh: "中文",
 

@@ -62,7 +62,7 @@ export default function BoardsPage() {
                 <p className="text-[11px] font-black tracking-widest kicker-gold">
                   {t(STATUS_KEY[board.status])}
                 </p>
-                <h2 className="text-lg font-black">{board.company || board.sourceUrl}</h2>
+                <h2 className="break-words text-lg font-black">{board.company || board.sourceUrl}</h2>
                 <p className="truncate text-sm muted">{board.sourceUrl}</p>
                 <p className="mt-1 text-xs muted">
                   {t("boardsListingCount", { count: board.listingCount })}

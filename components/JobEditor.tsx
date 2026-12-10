@@ -225,7 +225,7 @@ export function JobEditor({ jobId }: { jobId?: string }) {
         <h2 className="text-xl font-black">{t("fetchFromUrl")}</h2>
         <div className="flex flex-wrap gap-2">
           <input
-            className="min-w-[280px] flex-1"
+            className="min-w-[min(280px,100%)] flex-1"
             placeholder="https://..."
             value={url}
             onChange={(event) => setUrl(event.target.value)}
