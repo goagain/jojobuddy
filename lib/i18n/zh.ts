@@ -13,6 +13,7 @@ export const zh: Messages = {
   navSponsor: "赞助",
   logout: "退出",
   language: "语言",
+  menu: "菜单",
   langEn: "English",
   langZh: "中文",
 

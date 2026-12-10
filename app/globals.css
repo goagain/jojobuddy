@@ -153,6 +153,8 @@ select option {
   border: 2px solid #e4dcc8;
   background: var(--panel);
   padding: 16px;
+  /* As a grid or flex item, shrink instead of growing to fit a long unbroken line. */
+  min-width: 0;
 }
 
 .panel-gold {
@@ -310,13 +312,50 @@ select option {
     min-height: auto;
   }
 
+  /* The page scrolls here, so the sidebar takes its own height and only the lists scroll. */
   .workbench-sidebar {
-    height: min(72dvh, 720px);
-    max-height: min(72dvh, 720px);
+    height: auto;
+    overflow: visible;
+  }
+
+  .workbench-sidebar-scroll {
+    flex: none;
+    overflow: visible;
+  }
+
+  .choice-list-fluid {
+    flex: none;
+    max-height: min(360px, 50dvh);
   }
 
   .workbench-result {
     overflow: visible;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  /* iOS Safari zooms the page when a focused field's text is under 16px. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .btn:not(.btn-danger) {
+    min-height: 40px;
+  }
+
+  .btn-danger {
+    padding: 8px 4px;
+  }
+
+  .field-row {
+    flex-wrap: wrap;
+  }
+
+  .field-row input,
+  .field-row select {
+    flex-basis: 12rem;
   }
 }
 

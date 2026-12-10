@@ -324,7 +324,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     <div className="min-h-screen px-4 py-5 md:px-8">
       <AppHeader status={{ ok, hint }} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="display text-[11px] tracking-[0.3em] kicker-gold">BOARDS</p>
           <h1 className="text-3xl font-black">{board?.company || t("boardsTitle")}</h1>
           {board ? (

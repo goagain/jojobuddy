@@ -103,6 +103,10 @@ export function ResultPane({
     setEditError(null);
     setEditing(true);
     articleRef.current?.scrollTo({ top: 0 });
+    // Below the two-column layout the page scrolls, not the sheet.
+    if (window.matchMedia("(max-width: 79.999rem)").matches) {
+      articleRef.current?.scrollIntoView({ block: "start" });
+    }
   }
 
   function updateSegment(index: number, value: string) {
@@ -201,14 +205,16 @@ export function ResultPane({
     <section className="grid min-h-0 gap-4 xl:grid-rows-[1.15fr_0.85fr]">
       <article
         ref={articleRef}
-        className="min-h-[320px] overflow-auto border-2 border-[#e2c56a] bg-[#fff8ea] p-6 text-[#1a1208] shadow-[6px_6px_0_rgba(45,41,64,0.12)]"
+        className="min-h-[320px] border-2 border-[#e2c56a] bg-[#fff8ea] p-4 text-[#1a1208] shadow-[6px_6px_0_rgba(45,41,64,0.12)] max-xl:[overflow-wrap:anywhere] sm:p-6 xl:overflow-auto"
       >
         <header
-          className={`no-print mb-4 flex items-end justify-between gap-3 ${
-            editing ? "sticky -top-6 z-10 -mx-6 -mt-6 border-b-2 border-black/10 bg-[#fff8ea] px-6 pb-3 pt-6" : ""
+          className={`no-print mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${
+            editing
+              ? "sticky top-0 z-10 -mx-4 -mt-4 border-b-2 border-black/10 bg-[#fff8ea] px-4 pb-3 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 xl:-top-6"
+              : ""
           }`}
         >
-          <div className="min-w-0 flex-1">
+          <div className={`min-w-0 sm:flex-1 ${editing ? "max-sm:hidden" : ""}`}>
             <p className="display text-[11px] tracking-[0.35em] text-[#6b3cff]">STAR PLATINUM</p>
             <div className="flex flex-wrap items-end gap-3">
               <h2 className="text-xl font-black">{t("starTitle")}</h2>
@@ -386,7 +392,7 @@ export function ResultPane({
                   />
                   <button
                     type="button"
-                    className="justify-self-start text-[10px] font-black text-black/40 opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:text-[#6b3cff]"
+                    className="justify-self-start text-[10px] font-black text-black/40 opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:text-[#6b3cff] [@media(hover:none)]:py-1 [@media(hover:none)]:text-xs [@media(hover:none)]:opacity-100"
                     onClick={() => insertSegmentAfter(index)}
                   >
                     {t("editInsertSegment")}
@@ -427,7 +433,7 @@ export function ResultPane({
         ) : null}
       </article>
 
-      <article className="menace no-print min-h-[280px] overflow-auto border-2 border-[#d8c49a] bg-[#f3e6c8] p-5 text-[#3a2a16] shadow-[6px_6px_0_rgba(45,41,64,0.12)]">
+      <article className="menace no-print min-h-[280px] overflow-auto border-2 border-[#d8c49a] bg-[#f3e6c8] p-4 text-[#3a2a16] shadow-[6px_6px_0_rgba(45,41,64,0.12)] sm:p-5">
         <p className="display text-[11px] tracking-[0.35em] text-[#7a3b16]">HEAVEN&apos;S DOOR</p>
         <h2 className="mb-1 text-xl font-black">{t("heavensTitle")}</h2>
         {shown?.usedModels ? (
