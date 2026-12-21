@@ -68,6 +68,15 @@ JSON schema:
   "extras": [{ "label": string, "items": [string] }]
 }`;
 
+/** Added after the system prompt for non-technical jobs only, so technical jobs get the original prompt unchanged. */
+const STAR_NONTECH = `
+
+This JD is for a non-technical role. The rules above still apply, with these readings:
+- "Stack" and "tooling" mean the skills, tools, and systems of this profession (e.g. Salesforce, Excel, SAP, Canva). The Master Resume field "techStack" holds the tools used in a role, technical or not. The technical examples above only illustrate the rules.
+- Judge bullets by this profession's own duties and outcomes: clients, revenue, budgets, compliance, hiring, events, care, teaching, process. For example, resolving escalated client complaints is core evidence for an account-management JD.
+- Exact keywords work the same way: Master "profit and loss", JD "P&L" → "P&L".
+- Certifications and licenses (CPA, PMP, SHRM-CP, RN, ...) that the JD asks for or that are standard in its field: always list them from the Master Resume in an extras section labeled "Certifications" ("证书" in a Chinese resume), with name, issuer, and date as given. Add spoken languages the same way ("Languages" / "语言") when the JD values them. Never invent a credential, issuer, or date.`;
+
 const STAR_ACK =
   "Understood. Master Resume is the superset; I will keep every employment entry (no timeline gaps), select JD-relevant bullets and projects, omit off-topic bullets/projects, use the JD's exact keyword spelling wherever the Master Resume supports it, never invent numbers, keep summary tight, stay reverse-chronological, and add a separate 50–100 word third-person referral blurb.";
 
@@ -77,9 +86,10 @@ export function buildStarPlatinumMessages(input: {
   jobKeywords?: string[];
   rewriteInstructions?: string[];
   previousCraftedJson?: string;
+  nonTechnical?: boolean;
 }): ChatMessage[] {
   const messages: ChatMessage[] = [
-    { role: "system", content: STAR_PLATINUM_SYSTEM },
+    { role: "system", content: STAR_PLATINUM_SYSTEM + (input.nonTechnical ? STAR_NONTECH : "") },
     {
       role: "user",
       content: "Confirm you will follow the hard rules and return only the tailored resume JSON schema.",
@@ -182,6 +192,14 @@ Output JSON only (no Markdown, no fences):
   "summary": string
 }`;
 
+/** Non-technical counterpart of STAR_NONTECH for the judge. */
+const HEAVENS_NONTECH = `
+
+This JD is for a non-technical role. The rules above still apply, with these readings:
+- "Stack" means the skills, tools, and systems of this profession. Judge by its standards, not those of software engineering; the technical examples above only illustrate the rules.
+- quantifiedImpact: judge against what is normal for the role. Where work is rarely measured in numbers (administration, HR, teaching, care, legal), scope already in the resume (team size, caseload, budget, volume, frequency) and concrete, verifiable outcomes count as evidence too.
+- If the Master Resume holds a certification or license the JD asks for and the tailored resume dropped it, deduct in experienceMatch and instruct Star Platinum to restore it.`;
+
 const HEAVENS_ACK =
   "Understood. I will score fairly, never demand invented facts, and return only judgment JSON.";
 
@@ -190,9 +208,10 @@ export function buildHeavensDoorMessages(input: {
   resumeMarkdown: string;
   keywordMatch?: KeywordMatch;
   masterResumeJson?: string;
+  nonTechnical?: boolean;
 }): ChatMessage[] {
   return [
-    { role: "system", content: HEAVENS_DOOR_SYSTEM },
+    { role: "system", content: HEAVENS_DOOR_SYSTEM + (input.nonTechnical ? HEAVENS_NONTECH : "") },
     {
       role: "user",
       content: "Confirm you will follow the scoring rules and return only judgment JSON.",
@@ -217,7 +236,7 @@ Hard rules:
 1. Extract only facts present in the text. Never invent companies, titles, dates, or numbers.
 2. Missing fields → empty string or empty array.
 3. Split work history into bullets; put numbers in raw; fill STAR fields when inferable.
-4. Collect tech stacks from experience and skills sections.
+4. Collect tech stacks from experience and skills sections. For non-technical roles, techStack holds the tools and systems used (e.g. Excel, Salesforce, SAP).
 5. id fields may be short random strings.
 6. experiences / projects / education reverse-chronological: present/current first, then by end date newest→oldest.
 7. identity.workAuthorization: visa, citizenship, or work-permit status only when the text states it (e.g. "Canadian citizen · TN visa eligible", "H-1B", "Green card holder"). Otherwise empty string.

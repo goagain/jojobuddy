@@ -85,6 +85,29 @@ describe("isSupportedSkill", () => {
   });
 });
 
+describe("isSupportedSkill for business roles", () => {
+  const business = masterSkillText({
+    ...master,
+    skills: [{ category: "Tools", items: ["Salesforce", "Microsoft Excel"] }],
+    experiences: [],
+    softSkills: ["Owned profit and loss for two regions"],
+  } as unknown as MasterResume);
+
+  it("lets a named product or a spelled-out term back the short form", () => {
+    for (const item of ["CRM", "CRM management", "MS Excel", "P&L"]) {
+      expect(isSupportedSkill(item, business), item).toBe(true);
+    }
+  });
+
+  it("does not let a category back a product, or accept unrelated terms", () => {
+    for (const item of ["HubSpot", "ERP", "GAAP", "M&A"]) {
+      expect(isSupportedSkill(item, business), item).toBe(false);
+    }
+    const crmOnly = masterSkillText({ ...master, skills: [{ category: "Tools", items: ["CRM"] }] } as unknown as MasterResume);
+    expect(isSupportedSkill("Salesforce", crmOnly)).toBe(false);
+  });
+});
+
 describe("dropUnsupportedSkills", () => {
   it("removes unsupported items and empty groups, keeping the rest in order", () => {
     const crafted = {

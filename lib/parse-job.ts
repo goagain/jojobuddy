@@ -99,6 +99,20 @@ const KEYWORD_TERMS = [
   "control plane",
   "sre",
   "devops",
+  "salesforce",
+  "hubspot",
+  "quickbooks",
+  "netsuite",
+  "power bi",
+  "tableau",
+  "google analytics",
+  "gaap",
+  "financial modeling",
+  "forecasting",
+  "budgeting",
+  "account management",
+  "project management",
+  "stakeholder management",
 ];
 
 const COMPANY_LINE_PATTERNS = [

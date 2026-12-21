@@ -715,6 +715,77 @@ export function ProfileEditor({ profileId }: { profileId?: string }) {
       </section>
 
       <section className="panel mb-4 space-y-3">
+        <h2 className="text-xl font-black">{t("certifications")}</h2>
+        {resume.certifications.map((cert, index) => (
+          <div key={index} className="grid gap-3 md:grid-cols-[1fr_1fr_140px_auto]">
+            <input
+              aria-label={t("certificationName")}
+              placeholder={t("certificationName")}
+              value={cert.name}
+              onChange={(event) =>
+                setResume((prev) => ({
+                  ...prev,
+                  certifications: prev.certifications.map((item, idx) =>
+                    idx === index ? { ...item, name: event.target.value } : item,
+                  ),
+                }))
+              }
+            />
+            <input
+              aria-label={t("certificationIssuer")}
+              placeholder={t("certificationIssuer")}
+              value={cert.issuer ?? ""}
+              onChange={(event) =>
+                setResume((prev) => ({
+                  ...prev,
+                  certifications: prev.certifications.map((item, idx) =>
+                    idx === index ? { ...item, issuer: event.target.value } : item,
+                  ),
+                }))
+              }
+            />
+            <input
+              aria-label={t("certificationDate")}
+              placeholder={t("certificationDate")}
+              value={cert.date ?? ""}
+              onChange={(event) =>
+                setResume((prev) => ({
+                  ...prev,
+                  certifications: prev.certifications.map((item, idx) =>
+                    idx === index ? { ...item, date: event.target.value } : item,
+                  ),
+                }))
+              }
+            />
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() =>
+                setResume((prev) => ({
+                  ...prev,
+                  certifications: prev.certifications.filter((_, idx) => idx !== index),
+                }))
+              }
+            >
+              {t("delete")}
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            setResume((prev) => ({
+              ...prev,
+              certifications: [...prev.certifications, { name: "", issuer: "", date: "" }],
+            }))
+          }
+        >
+          {t("addCertification")}
+        </button>
+      </section>
+
+      <section className="panel mb-4 space-y-3">
         <h2 className="text-xl font-black">{t("skills")}</h2>
         {resume.skills.map((skill, index) => (
           <div key={`${skill.category}-${index}`} className="grid gap-3 md:grid-cols-[200px_1fr_auto]">
