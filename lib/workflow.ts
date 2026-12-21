@@ -4,6 +4,7 @@ import {
 } from "./prompts";
 import { type KeywordMatch, asciiHyphens, matchKeywords, missedKeywordInstruction, verbatimJobKeywords } from "./ats-keywords";
 import { chat, extractJsonObject, type ReasoningEffort } from "./llm";
+import { isNonTechnicalTitle } from "./job-profession";
 import type { LlmRuntime, UsedModel } from "./llm-types";
 import {
   type Judgment,
@@ -62,6 +63,7 @@ export async function generateResume(input: {
   runtime: LlmRuntime;
   rewriteInstructions?: string[];
   previousCrafted?: CraftedResumeDoc;
+  nonTechnical?: boolean;
 }): Promise<{ crafted: CraftedResumeDoc; resumeMarkdown: string }> {
   const content = await chat({
     runtime: input.runtime,
@@ -75,6 +77,7 @@ export async function generateResume(input: {
       previousCraftedJson: input.previousCrafted
         ? JSON.stringify(input.previousCrafted, null, 2)
         : undefined,
+      nonTechnical: input.nonTechnical,
     }),
   });
 
@@ -94,6 +97,7 @@ export async function judgeResume(input: {
   resumeMarkdown: string;
   keywordMatch?: KeywordMatch;
   masterResumeJson?: string;
+  nonTechnical?: boolean;
   runtime: LlmRuntime;
 }): Promise<Judgment> {
   const content = await chat({
@@ -109,6 +113,7 @@ export async function judgeResume(input: {
 
 export async function craftResume(input: {
   masterResume: MasterResume;
+  jobTitle?: string;
   jobDescription: string;
   jobLocation?: string;
   jobKeywords?: string[];
@@ -127,6 +132,7 @@ export async function craftResume(input: {
     judge: toUsed(input.judge),
   };
 
+  const nonTechnical = isNonTechnicalTitle(input.jobTitle);
   const jobKeywords = verbatimJobKeywords(input.jobKeywords ?? [], input.jobDescription);
   const masterResumeJson = JSON.stringify(sortResumeByTime(input.masterResume), null, 2);
   const rounds: CraftRound[] = [];
@@ -161,6 +167,7 @@ export async function craftResume(input: {
       runtime: input.generator,
       previousCrafted,
       rewriteInstructions,
+      nonTechnical,
     });
     await input.onPartial?.({ rounds: [...rounds, { round, resumeMarkdown, crafted }], usedModels });
     await input.onProgress?.({
@@ -173,6 +180,7 @@ export async function craftResume(input: {
       resumeMarkdown,
       keywordMatch,
       masterResumeJson,
+      nonTechnical,
       runtime: input.judge,
     });
 

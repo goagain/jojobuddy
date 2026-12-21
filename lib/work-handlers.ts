@@ -146,6 +146,7 @@ export async function runWorkJob(job: WorkJobDoc): Promise<unknown> {
       masterResume: profile.resume,
       jobDescription: jobDesc.parsedText,
       jobLocation: jobDesc.location,
+      jobTitle: jobDesc.title,
       jobKeywords: jobDesc.keywords,
       generator,
       judge,

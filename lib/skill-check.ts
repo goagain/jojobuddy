@@ -22,6 +22,19 @@ const ALIASES: Record<string, string[]> = {
   node: ["node.js"],
   nodejs: ["node.js"],
   sql: ["postgresql", "kql"],
+  // Business terms: a named product backs its category, never the other way round.
+  crm: ["salesforce", "hubspot", "zoho crm", "dynamics 365"],
+  erp: ["sap", "netsuite", "oracle erp"],
+  hris: ["workday", "bamboohr"],
+  ms: ["microsoft"],
+  seo: ["search engine optimization"],
+  sem: ["search engine marketing"],
+  gaap: ["generally accepted accounting principles"],
+  kpi: ["key performance indicator", "key performance indicators"],
+  kpis: ["key performance indicator", "key performance indicators"],
+  "p&l": ["profit and loss", "profit & loss"],
+  "m&a": ["mergers and acquisitions", "mergers & acquisitions"],
+  "fp&a": ["financial planning and analysis", "financial planning & analysis"],
 };
 
 /** Folds plurals and verb forms so "LLMs" matches "LLM" and "alerting" matches "alert". */
