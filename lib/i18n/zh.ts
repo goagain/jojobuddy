@@ -228,6 +228,13 @@ export const zh: Messages = {
   cancel: "取消",
   deleteProviderConfirm: "删除该供应商及其模型？",
   deleteModelConfirm: "删除该模型？",
+  cleanupModelsTitle: "清理旧版本 AI",
+  cleanupModelsHint:
+    "Claude 每个系列（Opus、Sonnet、Haiku、Fable）只保留已导入的最新版本。其他模型和其他用户的私人模型不受影响。",
+  cleanupModelsAction: "一键去除 {count} 个旧版本",
+  cleanupModelsBusy: "清理中…",
+  cleanupModelsNone: "已经都是最新版本",
+  cleanupModelsConfirm: "去除下面 {count} 个旧版本？以后可以重新导入。\n\n{names}",
   reading: "读取中…",
   connectingMongo: "连接中…",
   newProviderTitle: "接入 API",

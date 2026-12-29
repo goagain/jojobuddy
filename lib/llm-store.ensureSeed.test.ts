@@ -465,3 +465,39 @@ describe("global + personal models", () => {
     );
   });
 });
+
+describe("deleteLegacyModels", () => {
+  const add = (userId: string, modelId: string, scope: "global" | "personal") =>
+    modelDocs.push({
+      _id: new ObjectId(),
+      userId,
+      providerId: "p1",
+      label: modelId,
+      modelId,
+      scope,
+      createdAt: new Date(),
+    });
+
+  beforeEach(() => {
+    providerDocs.length = 0;
+    modelDocs.length = 0;
+    vi.resetModules();
+    add("admin", "claude-opus-5", "global");
+    add("admin", "claude-opus-5-6", "global");
+    add("admin", "claude-opus-4-8", "personal");
+    add("user-b", "claude-opus-4-7", "personal");
+  });
+
+  it("removes old shared and own models, not another user's", async () => {
+    const { deleteLegacyModels } = await import("@/lib/llm-store");
+    expect(await deleteLegacyModels("admin", true)).toEqual(["claude-opus-5", "claude-opus-4-8"]);
+    expect(modelDocs.map((doc) => doc.modelId)).toEqual(["claude-opus-5-6", "claude-opus-4-7"]);
+    expect(await deleteLegacyModels("admin", true)).toEqual([]);
+  });
+
+  it("refuses non-admins", async () => {
+    const { deleteLegacyModels, LlmAccessError } = await import("@/lib/llm-store");
+    await expect(deleteLegacyModels("user-b", false)).rejects.toBeInstanceOf(LlmAccessError);
+    expect(modelDocs).toHaveLength(4);
+  });
+});

@@ -5,6 +5,7 @@ import { AccessTokens } from "@/components/AccessTokens";
 import { AppHeader } from "@/components/AppHeader";
 import { useI18n } from "@/components/LocaleProvider";
 import { formatHealthHint } from "@/lib/i18n";
+import { findLegacyModels } from "@/lib/legacy-models";
 import {
   PROVIDER_KIND_META,
   PROVIDER_KINDS,
@@ -49,6 +50,7 @@ export default function SettingsPage() {
 
   const selected = providers.find((item) => item.id === selectedId) ?? null;
   const selectedModels = models.filter((item) => item.providerId === selectedId);
+  const legacyModels = useMemo(() => findLegacyModels(models), [models]);
   const canEditSelected = Boolean(selected && (selected.scope !== "global" || isAdmin));
 
   async function reload() {
@@ -233,6 +235,19 @@ export default function SettingsPage() {
     });
   }
 
+  async function removeLegacyModels() {
+    const names = legacyModels.map((item) => item.label).join("\n");
+    if (!window.confirm(t("cleanupModelsConfirm", { count: legacyModels.length, names }))) return;
+    await run("cleanup-models", async () => {
+      const response = await fetch("/api/models/cleanup", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? t("deleteFail"));
+      setCatalog([]);
+      setPicked({});
+      await reload();
+    });
+  }
+
   async function setProviderScope(scope: "global" | "personal") {
     if (!selected || !isAdmin || !canEditSelected) return;
     const confirmMsg = scope === "global" ? t("shareProviderConfirm") : t("unshareProviderConfirm");
@@ -320,6 +335,31 @@ export default function SettingsPage() {
                 ))
             )}
           </div>
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <section className="panel mb-4">
+          <p className="display text-[11px] tracking-[0.3em] kicker">CLEANUP</p>
+          <h2 className="mb-1 text-xl font-black">{t("cleanupModelsTitle")}</h2>
+          <p className="mb-3 text-sm muted">{t("cleanupModelsHint")}</p>
+          {legacyModels.length > 0 ? (
+            <p className="mb-3 break-words font-mono text-[11px] muted">
+              {legacyModels.map((item) => item.label).join(" · ")}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-violet disabled:opacity-50"
+            disabled={Boolean(busy) || legacyModels.length === 0}
+            onClick={() => void removeLegacyModels()}
+          >
+            {busy === "cleanup-models"
+              ? t("cleanupModelsBusy")
+              : legacyModels.length > 0
+                ? t("cleanupModelsAction", { count: legacyModels.length })
+                : t("cleanupModelsNone")}
+          </button>
         </section>
       ) : null}
 
