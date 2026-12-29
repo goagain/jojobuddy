@@ -467,11 +467,25 @@ describe("global + personal models", () => {
 });
 
 describe("deleteLegacyModels", () => {
-  const add = (userId: string, modelId: string, scope: "global" | "personal") =>
+  const p1 = new ObjectId();
+  const p2 = new ObjectId();
+  const addProvider = (_id: ObjectId, userId: string, scope: "global" | "personal") =>
+    providerDocs.push({
+      _id,
+      userId,
+      name: "API",
+      kind: "openai",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "sk-test",
+      scope,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  const addModel = (userId: string, modelId: string, scope: "global" | "personal", provider = p1) =>
     modelDocs.push({
       _id: new ObjectId(),
       userId,
-      providerId: "p1",
+      providerId: provider.toHexString(),
       label: modelId,
       modelId,
       scope,
@@ -482,22 +496,27 @@ describe("deleteLegacyModels", () => {
     providerDocs.length = 0;
     modelDocs.length = 0;
     vi.resetModules();
-    add("admin", "claude-opus-5", "global");
-    add("admin", "claude-opus-5-6", "global");
-    add("admin", "claude-opus-4-8", "personal");
-    add("user-b", "claude-opus-4-7", "personal");
+    addProvider(p1, "admin", "global");
+    addProvider(p2, "user-b", "personal");
+    addModel("admin", "gpt-5", "global");
+    addModel("admin", "gpt-5.4", "global");
+    addModel("admin", "gpt-4.1", "personal");
+    addModel("user-b", "gpt-4o", "personal");
+    addModel("user-b", "gpt-5", "personal", p2);
+    addModel("user-b", "gpt-5.4", "personal", p2);
   });
 
-  it("removes old shared and own models, not another user's", async () => {
+  it("removes one provider's old models, but not another user's", async () => {
     const { deleteLegacyModels } = await import("@/lib/llm-store");
-    expect(await deleteLegacyModels("admin", true)).toEqual(["claude-opus-5", "claude-opus-4-8"]);
-    expect(modelDocs.map((doc) => doc.modelId)).toEqual(["claude-opus-5-6", "claude-opus-4-7"]);
-    expect(await deleteLegacyModels("admin", true)).toEqual([]);
+    expect(await deleteLegacyModels("admin", p1.toHexString(), true)).toEqual(["gpt-5", "gpt-4.1"]);
+    expect(modelDocs.map((doc) => doc.modelId)).toEqual(["gpt-5.4", "gpt-4o", "gpt-5", "gpt-5.4"]);
+    expect(await deleteLegacyModels("admin", p1.toHexString(), true)).toEqual([]);
   });
 
-  it("refuses non-admins", async () => {
+  it("refuses non-admins and other users' providers", async () => {
     const { deleteLegacyModels, LlmAccessError } = await import("@/lib/llm-store");
-    await expect(deleteLegacyModels("user-b", false)).rejects.toBeInstanceOf(LlmAccessError);
-    expect(modelDocs).toHaveLength(4);
+    await expect(deleteLegacyModels("user-b", p2.toHexString(), false)).rejects.toBeInstanceOf(LlmAccessError);
+    await expect(deleteLegacyModels("admin", p2.toHexString(), true)).rejects.toBeInstanceOf(LlmAccessError);
+    expect(modelDocs).toHaveLength(6);
   });
 });

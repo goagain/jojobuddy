@@ -228,11 +228,9 @@ export const en = {
   deleteProviderConfirm: "Delete this provider and its models?",
   deleteModelConfirm: "Delete this model?",
   cleanupModelsTitle: "Remove old AI versions",
-  cleanupModelsHint:
-    "Keeps only the newest imported version of each Claude family (Opus, Sonnet, Haiku, Fable). Other models and other users' personal models are not touched.",
+  cleanupModelsHint: "Keeps only the newest version of each model line in this API.",
   cleanupModelsAction: "Remove {count} old version(s)",
   cleanupModelsBusy: "Removing…",
-  cleanupModelsNone: "Already up to date",
   cleanupModelsConfirm: "Remove these {count} old version(s)? You can import them again later.\n\n{names}",
   reading: "Loading…",
   connectingMongo: "Connecting…",

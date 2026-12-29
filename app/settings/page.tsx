@@ -50,8 +50,8 @@ export default function SettingsPage() {
 
   const selected = providers.find((item) => item.id === selectedId) ?? null;
   const selectedModels = models.filter((item) => item.providerId === selectedId);
-  const legacyModels = useMemo(() => findLegacyModels(models), [models]);
   const canEditSelected = Boolean(selected && (selected.scope !== "global" || isAdmin));
+  const legacyModels = isAdmin && canEditSelected ? findLegacyModels(selectedModels) : [];
 
   async function reload() {
     const response = await fetch("/api/health");
@@ -177,8 +177,18 @@ export default function SettingsPage() {
       if (!response.ok) throw new Error(payload.error ?? t("fetchFail"));
       const next = (payload.models ?? []) as CatalogModel[];
       setCatalog(next);
+      // Preselect only the newest of each model line; older ones can still be ticked by hand.
+      const legacy = new Set(
+        findLegacyModels(next.map(({ modelId }) => ({ modelId, providerId: selected.id }))).map(
+          (item) => item.modelId,
+        ),
+      );
       setPicked(
-        Object.fromEntries(next.filter((item) => !item.imported).map((item) => [item.modelId, true])),
+        Object.fromEntries(
+          next
+            .filter((item) => !item.imported && !legacy.has(item.modelId))
+            .map((item) => [item.modelId, true]),
+        ),
       );
     });
   }
@@ -236,10 +246,15 @@ export default function SettingsPage() {
   }
 
   async function removeLegacyModels() {
+    if (!selected || legacyModels.length === 0) return;
     const names = legacyModels.map((item) => item.label).join("\n");
     if (!window.confirm(t("cleanupModelsConfirm", { count: legacyModels.length, names }))) return;
     await run("cleanup-models", async () => {
-      const response = await fetch("/api/models/cleanup", { method: "POST" });
+      const response = await fetch("/api/models/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerId: selected.id }),
+      });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? t("deleteFail"));
       setCatalog([]);
@@ -335,31 +350,6 @@ export default function SettingsPage() {
                 ))
             )}
           </div>
-        </section>
-      ) : null}
-
-      {isAdmin ? (
-        <section className="panel mb-4">
-          <p className="display text-[11px] tracking-[0.3em] kicker">CLEANUP</p>
-          <h2 className="mb-1 text-xl font-black">{t("cleanupModelsTitle")}</h2>
-          <p className="mb-3 text-sm muted">{t("cleanupModelsHint")}</p>
-          {legacyModels.length > 0 ? (
-            <p className="mb-3 break-words font-mono text-[11px] muted">
-              {legacyModels.map((item) => item.label).join(" · ")}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="btn btn-violet disabled:opacity-50"
-            disabled={Boolean(busy) || legacyModels.length === 0}
-            onClick={() => void removeLegacyModels()}
-          >
-            {busy === "cleanup-models"
-              ? t("cleanupModelsBusy")
-              : legacyModels.length > 0
-                ? t("cleanupModelsAction", { count: legacyModels.length })
-                : t("cleanupModelsNone")}
-          </button>
         </section>
       ) : null}
 
@@ -696,6 +686,25 @@ export default function SettingsPage() {
                     ))}
                   </ul>
                 )}
+                {legacyModels.length > 0 ? (
+                  <div className="mt-4">
+                    <p className="text-xs font-bold">{t("cleanupModelsTitle")}</p>
+                    <p className="mb-2 text-xs muted">{t("cleanupModelsHint")}</p>
+                    <p className="mb-3 break-words font-mono text-[11px] muted">
+                      {legacyModels.map((item) => item.label).join(" · ")}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-violet"
+                      disabled={Boolean(busy)}
+                      onClick={() => void removeLegacyModels()}
+                    >
+                      {busy === "cleanup-models"
+                        ? t("cleanupModelsBusy")
+                        : t("cleanupModelsAction", { count: legacyModels.length })}
+                    </button>
+                  </div>
+                ) : null}
               </article>
             </>
           ) : (
