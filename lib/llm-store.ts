@@ -2,6 +2,7 @@ import { ObjectId, type Collection, type Filter } from "mongodb";
 import { runOnce } from "./run-once";
 import { getDb } from "./db";
 import { readResponseJson } from "./http-json";
+import { findLegacyModels } from "./legacy-models";
 import { anthropicModelsUrl } from "./llm";
 import {
   PROVIDER_KIND_META,
@@ -442,6 +443,16 @@ export async function deleteModel(userId: string, id: string, isAdmin: boolean):
   assertCanWriteModel(existing, userId, isAdmin);
   const result = await (await models()).deleteOne({ _id: new ObjectId(id) });
   return result.deletedCount > 0;
+}
+
+/** Removes superseded models among the shared ones and the admin's own; other users' personal models stay. */
+export async function deleteLegacyModels(userId: string, isAdmin: boolean): Promise<string[]> {
+  if (!isAdmin) throw new LlmAccessError("Only admins can remove old models");
+  const col = await models();
+  const legacy = findLegacyModels(await col.find(accessibleModelFilter(userId)).toArray());
+  if (legacy.length === 0) return [];
+  await col.deleteMany({ _id: { $in: legacy.map((doc) => doc._id) } });
+  return legacy.map((doc) => doc.modelId);
 }
 
 function trimSlash(url: string) {
