@@ -445,11 +445,21 @@ export async function deleteModel(userId: string, id: string, isAdmin: boolean):
   return result.deletedCount > 0;
 }
 
-/** Removes superseded models among the shared ones and the admin's own; other users' personal models stay. */
-export async function deleteLegacyModels(userId: string, isAdmin: boolean): Promise<string[]> {
+/** Removes a provider's superseded models; other users' personal models stay. */
+export async function deleteLegacyModels(
+  userId: string,
+  providerId: string,
+  isAdmin: boolean,
+): Promise<string[]> {
   if (!isAdmin) throw new LlmAccessError("Only admins can remove old models");
+  const provider = await getProviderDoc(providerId);
+  if (!provider) throw new LlmAccessError("Provider not found", 404);
+  assertCanWriteProvider(provider, userId, isAdmin);
+
   const col = await models();
-  const legacy = findLegacyModels(await col.find(accessibleModelFilter(userId)).toArray());
+  const legacy = findLegacyModels(
+    await col.find({ ...accessibleModelFilter(userId), providerId }).toArray(),
+  );
   if (legacy.length === 0) return [];
   await col.deleteMany({ _id: { $in: legacy.map((doc) => doc._id) } });
   return legacy.map((doc) => doc.modelId);
